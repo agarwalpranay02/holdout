@@ -90,7 +90,7 @@ const CHECKS = [
       const E = k ? exposure(k, t) : null;
       return {
         evidence: ev(f.groupedSource) || ev(f.randomSplit) || ev(f.medical),
-        why: `Images of one patient share anatomy, scanner and labelling. A per-image split puts the same patient in training and test, so the model can recognise the patient instead of the condition.${E != null ? ` With ${k} images per patient and a ${pct(t, 0)} test split, about ${pct(E)} of test images have a sibling in training.` : ''}`,
+        why: `Images of one patient share anatomy, scanner and labelling. A per-image split puts the same patient in training and test, so the model can recognise the patient instead of the condition.${E != null ? ` With ${k} images per patient and a ${pct(t, 0)} test split, ${pct(E).startsWith('>') ? 'more than ' + pct(E).slice(1) : 'about ' + pct(E)} of test images have a sibling in training.` : ''}`,
         fix: 'Split by patient ID (GroupKFold or GroupShuffleSplit) and confirm no ID appears in both sets.',
         metrics: { k, testFraction: t, exposure: E }
       };
