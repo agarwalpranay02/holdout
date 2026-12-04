@@ -22,7 +22,7 @@ function findingIssue(audit, finding) {
     panel(PANEL[finding.severity] || 'note', p(strong(`${finding.severity.toUpperCase()} · ${finding.id} · ${finding.category}`))),
     h(3, 'What Holdout found'),
     p(text(finding.why)),
-    finding.evidence ? h(4, 'Evidence from the experiment page') : null,
+    finding.evidence ? h(4, finding.evidenceSource || 'Evidence from the experiment page') : null,
     finding.evidence ? quote(finding.evidence.slice(0, 1500)) : null,
     h(3, 'How to fix it'),
     p(text(finding.fix)),

@@ -37,10 +37,13 @@ const CHECKS = [
       return {
         severity: r.exactShare > 0 || r.exposedShare >= 0.05 ? 'critical' : 'high',
         evidence: r.examples.map((e) => `${e.test}  ↔  ${e.train}`).slice(0, 3).join('\n'),
+        evidenceSource: `Test ↔ training pairs from ${x.facts.manifestSource ? x.facts.manifestSource.replace(/^attachment /, '') : 'the file lists on the page'}`,
         why: x.facts.groupColumn
           ? `${r.exposedTest} of ${r.testCount} test files (${pct(r.exposedShare)}) belong to a ${x.facts.groupColumn.replace(/_id$/, '')} that also has files in training (${r.crossGroups} ${x.facts.groupColumn.replace(/_id$/, '')}s on both sides, read from the split manifest).`
           : `${r.exposedTest} of ${r.testCount} test files (${pct(r.exposedShare)}) share a source with a training file. ${r.exactTest} are exact name matches; the rest differ only by an augmentation, frame or copy suffix.`,
-        fix: 'Group files by their source stem and split by group, so every version of one source lands on the same side. Re-run the evaluation on the clean test set.',
+        fix: x.facts.groupColumn
+          ? `Split by ${x.facts.groupColumn.replace(/_id$/, '')}, so all files from one ${x.facts.groupColumn.replace(/_id$/, '')} land on the same side. Re-run the evaluation on the clean test set.`
+          : 'Group files by their source stem and split by group, so every version of one source lands on the same side. Re-run the evaluation on the clean test set.',
         metrics: { exposedShare: r.exposedShare, exposedTest: r.exposedTest, testCount: r.testCount, groups: r.crossGroups }
       };
     }
@@ -305,6 +308,7 @@ function runChecks(record) {
       category: c.category,
       severity: r.severity || c.severity,
       evidence: r.evidence || null,
+      evidenceSource: r.evidenceSource || null,
       why: r.why,
       fix: r.fix,
       metrics: r.metrics || {}

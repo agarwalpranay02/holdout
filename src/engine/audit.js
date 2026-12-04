@@ -3,7 +3,7 @@
 const { parseExperiment } = require('./parse');
 const { runChecks, SEVERITY } = require('./checks');
 
-const ENGINE_VERSION = '1.0.0';
+const ENGINE_VERSION = '1.1.0';
 
 /** 0-100 score: start at 100 and subtract a fixed weight per finding. */
 function score(findings) {

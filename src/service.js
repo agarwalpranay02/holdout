@@ -270,7 +270,7 @@ function forAgent(a, history = []) {
     headlineMetric: a.headline,
     context: a.context,
     trend: history.slice(-5).map((h) => ({ at: h.at, version: h.version, score: h.score, grade: h.grade })),
-    findings: a.findings.map((f) => ({ id: f.id, severity: f.severity, title: f.title, why: f.why, fix: f.fix, evidence: f.evidence, numbers: f.metrics }))
+    findings: a.findings.map((f) => ({ id: f.id, severity: f.severity, title: f.title, why: f.why, fix: f.fix, evidence: f.evidence, evidenceSource: f.evidenceSource || undefined, numbers: f.metrics }))
   };
 }
 

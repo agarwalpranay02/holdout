@@ -189,7 +189,7 @@ export function FindingCard({ finding, issueKey, issueState, action }) {
         {finding.evidence ? (
           <Box xcss={quote}>
             <Stack space="space.050">
-              <Text size="small" color="color.text.subtle">From the page</Text>
+              <Text size="small" color="color.text.subtle">{finding.evidenceSource || 'From the page'}</Text>
               {String(finding.evidence)
                 .split('\n')
                 .filter(Boolean)
