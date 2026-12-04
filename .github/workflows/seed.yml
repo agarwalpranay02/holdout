@@ -11,9 +11,13 @@ on:
         description: "Edit a page, e.g. 03-churn.html:03-churn-fixed.html"
         type: string
         default: ""
+      site:
+        description: "Site to seed"
+        type: string
+        default: pranayagarwal2511.atlassian.net
 
 env:
-  SITE: pranayagarwal2511.atlassian.net
+  SITE: ${{ inputs.site || 'pranayagarwal2511.atlassian.net' }}
   ATLASSIAN_EMAIL: ${{ secrets.FORGE_EMAIL }}
   ATLASSIAN_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
 

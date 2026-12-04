@@ -230,6 +230,8 @@ modules:
       events:
         - avi:confluence:created:page
         - avi:confluence:updated:page
+        - avi:confluence:created:attachment
+        - avi:confluence:updated:attachment
 
   function:
     - key: resolver

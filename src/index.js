@@ -96,8 +96,10 @@ exports.bylineProps = safe(async (payload, context) => {
 
 exports.onPageEvent = async (event) => {
   try {
-    const pageId = event && event.content && event.content.id;
+    const pageId = (event && event.content && event.content.id)
+      || (event && event.attachment && event.attachment.container && event.attachment.container.type === 'page' && event.attachment.container.id);
     if (!pageId) return;
+    if (event.attachment && !/\.(csv|tsv)$/i.test(event.attachment.title || event.attachment.fileName || '.csv')) return;
     const settings = await store.settings();
     if (!settings.autoAudit) return;
     const r = await service.audit(String(pageId), { as: 'app', onlyExperiments: true });

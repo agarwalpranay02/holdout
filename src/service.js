@@ -13,12 +13,38 @@ const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
  * flow (audit, issue filing, fix verification) is unit-tested without Atlassian.
  */
 function makeService({ confluence, jira, store, log = console }) {
+  function toManifest(m) {
+    if (!m) return null;
+    const parsed = parseSplitCsv(m.text);
+    return parsed ? { files: parsed.files, groupOf: parsed.groupOf, groupColumn: parsed.groupColumn, source: `attachment ${m.name}` } : null;
+  }
+
   async function loadManifest(pageId, as) {
     try {
-      const m = await confluence.getSplitManifest(pageId, as);
-      if (!m) return null;
-      const parsed = parseSplitCsv(m.text);
-      return parsed ? { files: parsed.files, groupOf: parsed.groupOf, groupColumn: parsed.groupColumn, source: `attachment ${m.name}` } : null;
+      return toManifest(await confluence.getSplitManifest(pageId, as));
+    } catch (e) {
+      log.warn && log.warn(`manifest skipped for ${pageId}: ${e.message}`);
+      return null;
+    }
+  }
+
+  /** Which manifest is attached now? Its key joins the page version in the cache key. */
+  async function manifestRef(pageId, as) {
+    if (!confluence.findSplitManifest) return { key: null, meta: null };
+    try {
+      const meta = await confluence.findSplitManifest(pageId, as);
+      return { key: meta ? `${meta.id}@${meta.version}` : null, meta };
+    } catch (e) {
+      log.warn && log.warn(`manifest lookup skipped for ${pageId}: ${e.message}`);
+      return { key: null, meta: null };
+    }
+  }
+
+  async function fetchManifest(ref, pageId, as) {
+    if (!confluence.findSplitManifest) return loadManifest(pageId, as);
+    if (!ref.meta) return null;
+    try {
+      return toManifest(await confluence.downloadManifest(ref.meta, as));
     } catch (e) {
       log.warn && log.warn(`manifest skipped for ${pageId}: ${e.message}`);
       return null;
@@ -76,9 +102,10 @@ function makeService({ confluence, jira, store, log = console }) {
   }
 
   /** Audit a page object we already hold, store it and close the Jira loop. */
-  async function runAudit(page, prev, manifest) {
+  async function runAudit(page, prev, manifest, manifestKey = null) {
     const result = auditPage(page, { manifest });
     result.spaceName = page.spaceName || null;
+    result.manifestKey = manifestKey;
     const history = await store.saveAudit(result);
     const events = await syncIssues(result);
     return { audit: result, history, cached: false, events };
@@ -90,10 +117,12 @@ function makeService({ confluence, jira, store, log = console }) {
     if (onlyExperiments && !prev && !auditPage(page).isExperiment) {
       return { audit: null, history: [], cached: false, events: [], skipped: 'not an experiment page' };
     }
-    if (!force && prev && prev.version === page.version && prev.engine === ENGINE_VERSION) {
+    const ref = await manifestRef(page.id, as);
+    const sameManifest = (prev && prev.manifestKey != null ? prev.manifestKey : null) === ref.key;
+    if (!force && prev && prev.version === page.version && prev.engine === ENGINE_VERSION && sameManifest) {
       return { audit: prev, history: await store.history(page.id), cached: true, events: [] };
     }
-    return runAudit(page, prev, await loadManifest(page.id, as));
+    return runAudit(page, prev, await fetchManifest(ref, page.id, as), ref.key);
   }
 
   async function fileIssues(pageId, projectKey, { minSeverity = 'high', checkIds = null, as = 'user' } = {}) {

@@ -57,15 +57,26 @@ async function listSpacePages(spaceId, limit = 50, as = 'user') {
  * Find a split manifest attached to the page (split.csv, manifest.csv,
  * files.csv ...). Returns its text, or null.
  */
-async function getSplitManifest(pageId, as = 'user') {
+/** Find the page's split manifest attachment (split.csv, manifest.tsv, ...) without downloading it. */
+async function findSplitManifest(pageId, as = 'user') {
   const r = await call('confluence', as, route`/wiki/api/v2/pages/${pageId}/attachments?limit=50`);
   const items = (r && r.results) || [];
   const hit = items.find((a) => /\.(csv|tsv)$/i.test(a.title) && /(split|manifest|files|partition|fold)/i.test(a.title) && (a.fileSize || 0) <= MAX_MANIFEST_BYTES);
   if (!hit) return null;
   const link = hit.downloadLink || (hit._links && hit._links.download);
   if (!link) return null;
+  return { id: String(hit.id), title: hit.title, version: hit.version ? hit.version.number : null, link };
+}
+
+async function downloadManifest(meta, as = 'user') {
+  const { link } = meta;
   const text = await call('confluence', as, assumeTrustedRoute(`/wiki${link.startsWith('/') ? '' : '/'}${link}`), { headers: { Accept: '*/*' } });
-  return typeof text === 'string' ? { name: hit.title, text } : null;
+  return typeof text === 'string' ? { name: meta.title, text } : null;
+}
+
+async function getSplitManifest(pageId, as = 'user') {
+  const meta = await findSplitManifest(pageId, as);
+  return meta ? downloadManifest(meta, as) : null;
 }
 
 /** Which of these page IDs can the caller see? One bulk call per 100 IDs. */
@@ -80,4 +91,4 @@ async function visiblePageIds(ids, as = 'user') {
   return visible;
 }
 
-module.exports = { visiblePageIds, getPage, getSpaceByKey, listSpaces, listSpacePages, getSplitManifest, pageUrl };
+module.exports = { visiblePageIds, getPage, getSpaceByKey, listSpaces, listSpacePages, getSplitManifest, findSplitManifest, downloadManifest, pageUrl };

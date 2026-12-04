@@ -139,3 +139,28 @@ test('confidence interval and check explanations', () => {
   assert.ok(explainCheck('ho-102').how.includes('1 - t^(k-1)'));
   assert.ok(explainCheck('nope').error);
 });
+
+test('attaching or replacing a split manifest re-runs a cached audit', async () => {
+  const csv = ['path,patient_id,split', ...Array.from({ length: 12 }, (_, i) => `p${i % 4}_slice${i}.png,P${i % 4},${i % 3 === 0 ? 'test' : 'train'}`)].join('\n');
+  let attached = null;
+  const st = { storage: page('02-brain-mri.html'), version: 1 };
+  const confluence = {
+    getPage: async (id) => ({ id: String(id), title: 'EXP-021', storage: st.storage, version: st.version, spaceKey: 'ML', url: 'https://x/wiki/p/2' }),
+    findSplitManifest: async () => attached,
+    downloadManifest: async () => ({ name: 'split.csv', text: csv }),
+    getSplitManifest: async () => (attached ? { name: 'split.csv', text: csv } : null)
+  };
+  const store = makeStore(memoryKvs());
+  const svc2 = makeService({ confluence, jira: {}, store, log: { warn() {} } });
+  const first = await svc2.audit('2');
+  assert.equal(first.cached, false);
+  assert.equal(first.audit.context.manifest, null);
+  assert.equal((await svc2.audit('2')).cached, true);
+  attached = { id: '77', title: 'split.csv', version: 1, link: '/download/split.csv' };
+  const second = await svc2.audit('2');
+  assert.equal(second.cached, false);
+  assert.ok(second.audit.context.manifest, 'manifest is used once attached');
+  assert.equal((await svc2.audit('2')).cached, true);
+  attached = { ...attached, version: 2 };
+  assert.equal((await svc2.audit('2')).cached, false);
+});
