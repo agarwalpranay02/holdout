@@ -7,6 +7,10 @@ on:
         description: "Reset the experiment pages to their original (unfixed) content"
         type: boolean
         default: false
+      apply:
+        description: "Edit a page, e.g. 03-churn.html:03-churn-fixed.html"
+        type: string
+        default: ""
 
 env:
   SITE: pranayagarwal2511.atlassian.net
@@ -21,4 +25,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/seed.mjs ${{ inputs.reset && '--reset' || '' }}
+      - run: node scripts/seed.mjs ${{ inputs.reset && '--reset' || '' }} ${{ inputs.apply && format('--apply={0}', inputs.apply) || '' }}

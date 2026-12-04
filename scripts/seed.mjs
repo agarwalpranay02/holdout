@@ -7,6 +7,7 @@ const SITE = process.env.SITE;
 const EMAIL = process.env.ATLASSIAN_EMAIL;
 const TOKEN = process.env.ATLASSIAN_TOKEN;
 const RESET = process.argv.includes('--reset');
+const APPLY = (process.argv.find((a) => a.startsWith('--apply=')) || '').slice(8); // e.g. --apply=03-churn.html:03-churn-fixed.html
 if (!SITE || !EMAIL || !TOKEN) throw new Error('Set SITE, ATLASSIAN_EMAIL and ATLASSIAN_TOKEN.');
 
 const base = `https://${SITE}`;
@@ -102,6 +103,19 @@ async function ensureJiraProject() {
   } catch (e) {
     console.log(`Could not create the Jira project automatically (${e.message.slice(0, 160)}). Create a project with key MLX in Jira.`);
   }
+}
+
+if (APPLY) {
+  // Simulate a team member editing a page: replace one page's body with another file.
+  const [target, replacement] = APPLY.split(':');
+  const page = PAGES.find((p) => p.file === target);
+  const space = await ensureSpace();
+  const found = await req('GET', `/wiki/api/v2/spaces/${space.id}/pages?title=${encodeURIComponent(page.title)}`);
+  const id = found.results[0].id;
+  const full = await req('GET', `/wiki/api/v2/pages/${id}`);
+  await req('PUT', `/wiki/api/v2/pages/${id}`, { id, status: 'current', title: page.title, body: { representation: 'storage', value: fs.readFileSync(path.join(dir, replacement), 'utf8') }, version: { number: full.version.number + 1, message: `Applied ${replacement}` } });
+  console.log(`updated ${page.title} with ${replacement}`);
+  process.exit(0);
 }
 
 const space = await ensureSpace();
