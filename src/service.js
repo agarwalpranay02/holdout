@@ -270,8 +270,9 @@ function leakageCalculator({ versionsPerSample, testFraction, reportedAccuracy, 
     out.reportedAccuracy = r;
     out.freshAccuracy = fresh.value;
     out.freshIdentifiable = fresh.identifiable;
-    out.inflation = fresh.identifiable ? r - fresh.value : null;
-    out.interpretation = fresh.identifiable
+    out.consistent = fresh.consistent !== false;
+    out.inflation = fresh.identifiable && out.consistent ? r - fresh.value : null;
+    out.interpretation = fresh.identifiable && out.consistent
       ? `If exposed items are scored at ${pct(c)}, the reported ${pct(r)} is consistent with ${pct(fresh.value)} on unseen data, an overstatement of ${(100 * (r - fresh.value)).toFixed(1)} points.`
       : fresh.note;
   }

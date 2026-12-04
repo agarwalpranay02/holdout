@@ -44,7 +44,13 @@ function freshAccuracy(reported, E, copyAcc = 1) {
     return { identifiable: false, value: null, lowerBound: 0, note: 'Almost every test item has a copy in training, so the score says nothing about unseen data.' };
   }
   const v = (r - E * c) / (1 - E);
-  return { identifiable: true, value: clamp(v), lowerBound: clamp(v), note: null };
+  if (v < 0 || v > 1) {
+    const note = v < 0
+      ? `The reported score is below what the exposed copies alone would give at ${(100 * c).toFixed(1)}%, so accuracy on copies must be lower than assumed.`
+      : `The reported score is higher than the exposed copies at ${(100 * c).toFixed(1)}% allow, so accuracy on copies must be higher than assumed.`;
+    return { identifiable: true, consistent: false, value: clamp(v), lowerBound: clamp(v), note };
+  }
+  return { identifiable: true, consistent: true, value: v, lowerBound: v, note: null };
 }
 
 /** Wilson score interval for a binomial proportion. */

@@ -21,7 +21,8 @@ const hero = xcss({
 
 const pad = xcss({ paddingBlockStart: 'space.250' });
 
-const GRADE_COLORS = { A: 'green', B: 'teal', C: 'yellow', D: 'orange', F: 'red' };
+const GRADE_COLORS = { A: '#22A06B', B: '#6A9A23', C: '#B38600', D: '#E56910', F: '#C9372C' };
+const GRADE_ORDER = ['A', 'B', 'C', 'D', 'F'];
 
 function PagesTable({ pages }) {
   return (
@@ -69,7 +70,8 @@ function Overview({ data, onGoAudit }) {
       />
     );
   }
-  const donut = Object.entries(data.grades).filter(([, n]) => n > 0).map(([g, n]) => ({ grade: `Grade ${g}`, count: n, color: GRADE_COLORS[g] }));
+  const donut = GRADE_ORDER.filter((g) => data.grades[g] > 0).map((g) => ({ grade: `Grade ${g}`, count: data.grades[g] }));
+  const donutPalette = GRADE_ORDER.map((g) => ({ key: `Grade ${g}`, value: GRADE_COLORS[g] }));
   const bars = data.topChecks.map((c) => ({ check: `${c.id} ${c.title}`, pages: c.count }));
   const share = data.total ? data.atRisk / data.total : 0;
 
@@ -88,11 +90,11 @@ function Overview({ data, onGoAudit }) {
       ) : null}
       <Inline space="space.300" shouldWrap alignBlock="start">
         <Box xcss={panel}>
-          <DonutChart data={donut} labelAccessor="grade" valueAccessor="count" colorAccessor="grade" title="Grades" subtitle="Across all audited experiments" width={360} height={300} />
+          <DonutChart data={donut} labelAccessor="grade" valueAccessor="count" colorAccessor="grade" colorPalette={donutPalette} title="Grades" subtitle="Across all audited experiments" width={360} height={300} />
         </Box>
         <Box xcss={panel}>
           {bars.length ? (
-            <HorizontalBarChart data={bars} xAccessor="pages" yAccessor="check" title="Most common problems" subtitle="Number of pages with each finding" width={560} height={300} />
+            <HorizontalBarChart data={bars} xAccessor="check" yAccessor="pages" colorPalette={['#C9372C']} title="Most common problems" subtitle="Number of pages with each finding" width={560} height={300} />
           ) : (
             <EmptyState header="No problems found" description="Every audited experiment passed all checks." />
           )}
@@ -112,9 +114,16 @@ function Calculator() {
   const [k, setK] = useState(4);
   const [t, setT] = useState(20);
   const [acc, setAcc] = useState(98.2);
-  const [copy, setCopy] = useState(100);
+  const [copy, setCopy] = useState(98.5);
   const E = exposureOf(k, t / 100);
-  const fresh = E < 0.995 ? Math.max(0, Math.min(1, (acc / 100 - E * (copy / 100)) / (1 - E))) : null;
+  const raw = E < 0.995 ? (acc / 100 - E * (copy / 100)) / (1 - E) : null;
+  const inRange = raw != null && raw >= 0 && raw <= 1;
+  const fresh = inRange ? raw : null;
+  const unseenHint = raw == null
+    ? 'too few clean items to tell'
+    : inRange
+      ? `estimated from the ${pct(1 - E)} of test items with no sibling`
+      : raw < 0 ? 'reported is below what the copies alone would score' : 'reported is above what the copies allow';
   const curve = useMemo(() => {
     const rows = [];
     for (const tt of [10, 20, 30]) for (let kk = 1; kk <= 12; kk++) rows.push({ k: kk, exposure: Math.round(exposureOf(kk, tt / 100) * 1000) / 10, split: `${tt}% test` });
@@ -134,7 +143,7 @@ function Calculator() {
       <Inline space="space.200" shouldWrap>
         <StatTile label="Exposed test items" value={pct(E)} hint={`k = ${k}, test = ${t}%`} icon="warning" />
         <StatTile label="Clean test items left" value={pct(1 - E)} hint="no sibling in training" icon="check-circle" />
-        <StatTile label="Accuracy on unseen data" value={fresh == null ? 'unknowable' : pct(fresh)} hint={fresh == null ? 'too few clean items to tell' : `given ${acc.toFixed(1)}% reported`} icon="discover" />
+        <StatTile label="Accuracy on unseen data" value={raw == null ? 'Unknowable' : inRange ? pct(fresh) : 'Inconsistent'} hint={unseenHint} icon="discover" />
         <StatTile label="Overstatement" value={fresh == null ? '—' : `${(acc - fresh * 100).toFixed(1)} pts`} hint="reported minus unseen" icon="graph-bar" />
       </Inline>
       <Inline space="space.400" shouldWrap alignBlock="start">
@@ -147,7 +156,7 @@ function Calculator() {
             <Label labelFor="ca">{`Reported accuracy: ${acc.toFixed(1)}%`}</Label>
             <Range id="ca" min={50} max={100} step={0.1} value={acc} onChange={(v) => setAcc(Number(v))} />
             <Label labelFor="cc">{`Accuracy on exposed copies: ${copy}%`}</Label>
-            <Range id="cc" min={50} max={100} step={1} value={copy} onChange={(v) => setCopy(Number(v))} />
+            <Range id="cc" min={50} max={100} step={0.5} value={copy} onChange={(v) => setCopy(Number(v))} />
           </Stack>
         </Box>
         <Box xcss={panel}>
