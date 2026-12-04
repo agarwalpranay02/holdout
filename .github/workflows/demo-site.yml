@@ -1,0 +1,48 @@
+name: Demo site (Rovo enabled)
+
+# Provisions the free Forge demo site (enterprise editions with Rovo),
+# installs Holdout on Confluence and Jira there, and optionally seeds it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      provision:
+        description: "Provision the demo site first"
+        type: boolean
+        default: true
+      seed:
+        description: "Seed the demo experiments after installing"
+        type: boolean
+        default: true
+
+env:
+  FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+  FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Provision demo site
+        if: ${{ inputs.provision }}
+        run: npx forge site provision --non-interactive --verbose 2>&1 | tee provision.log
+      - run: npx forge deploy -e production --non-interactive
+      - name: Install on the demo site
+        run: |
+          for product in confluence jira; do
+            npx forge install --non-interactive --confirm-scopes --upgrade -e production --demo-site --product "$product" \
+              || npx forge install --non-interactive --confirm-scopes -e production --demo-site --product "$product"
+          done
+          npx forge install list -e production 2>&1 | tee installs.log
+      - name: Seed the demo site
+        if: ${{ inputs.seed }}
+        run: |
+          SITE=$(grep -ohE '[a-z0-9-]+\.atlassian\.net' provision.log installs.log 2>/dev/null | grep -v pranayagarwal2511 | head -1)
+          echo "Demo site: $SITE"
+          test -n "$SITE"
+          SITE="$SITE" ATLASSIAN_EMAIL="$FORGE_EMAIL" ATLASSIAN_TOKEN="$FORGE_API_TOKEN" node scripts/seed.mjs
