@@ -1,0 +1,13 @@
+<h2>Summary</h2>
+<p>Leaf classifier v4 re-evaluated after the Holdout audit of v3. On test photos with no copy in training, MobileNetV3-Large reaches 76.9% ± 1.2 accuracy (mean ± std over 3 seeds), against 71.3% ± 0.9 for the ResNet-18 baseline.</p>
+<h2>Data and split</h2>
+<p>We recovered the source photo of every image with the AugLeak near-duplicate detector and used a grouped split by source photo (GroupShuffleSplit, 20% of photos for test). No source photo appears on both sides.</p>
+<p>A held-out validation split (10% of training photos) was used for early stopping and hyper-parameters; the test set was used once.</p>
+<p>We also evaluated on an external test set of 600 fresh photos taken in a different season: 74.8% accuracy (95% CI 71.2%–78.1%).</p>
+<h2>Results</h2>
+<table><tbody>
+<tr><th>Model</th><th>Accuracy (mean ± std, 3 seeds)</th><th>Macro-F1</th></tr>
+<tr><td>ResNet-18 (baseline)</td><td>71.3% ± 0.9</td><td>0.702</td></tr>
+<tr><td>MobileNetV3-Large</td><td>76.9% ± 1.2</td><td>0.761</td></tr>
+</tbody></table>
+<p>Test set: 2,700 test images from 340 held-out source photos.</p>

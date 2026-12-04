@@ -1,0 +1,8 @@
+<h2>Goal</h2>
+<p>Four-class brain tumour classifier (glioma, meningioma, pituitary, no tumour) for the radiology triage pilot.</p>
+<h2>Data</h2>
+<p>3,264 T1-weighted MRI slices from 233 patients, with multiple slices per patient (about 14 images per patient on average). Labels come from the hospital PACS reports.</p>
+<p>Images were randomly divided into training and test sets (88/12), giving 394 test images.</p>
+<h2>Model and results</h2>
+<p>EfficientNet-B0 fine-tuned for 25 epochs with a validation set of 10% of training images. Test accuracy: 96.4%, compared with 89.7% for a ResNet-50 baseline.</p>
+<p>No external cohort has been evaluated yet.</p>

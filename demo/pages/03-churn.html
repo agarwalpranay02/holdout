@@ -1,0 +1,5 @@
+<h2>Churn model v2</h2>
+<p>Gradient-boosted trees (LightGBM) predicting 90-day churn for SMB customers. The dataset is heavily imbalanced: 6% of customers churn.</p>
+<p>We standardised all numeric features and applied SMOTE oversampling to the entire dataset, then split 75/25 at random into train and test.</p>
+<p>Validation: 5-fold cross-validation on the training set for hyper-parameters.</p>
+<p>Results: accuracy 95.1% on the test set, versus 94.0% for the logistic regression baseline. Averaged over 3 seeds (± 0.4).</p>

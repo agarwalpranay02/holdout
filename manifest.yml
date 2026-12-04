@@ -1,0 +1,265 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+
+modules:
+  rovo:agent:
+    - key: holdout-agent
+      name: Holdout
+      description: Reviews ML experiment reports for data leakage, test-set tuning and weak statistics, explains the fix and files it in Jira.
+      icon: resource:assets;icons/holdout.svg
+      prompt: resource:assets;prompts/agent.md
+      conversationStarters:
+        - Can I trust the result on this page?
+        - Audit every experiment in this space
+        - If each image has 8 augmented copies and we test on 20%, how much leaks?
+        - File Jira issues for the critical findings
+      followUpPrompt: Suggest the single most useful next step, such as filing the critical findings in Jira or checking the confidence interval.
+      actions:
+        - audit-experiment
+        - audit-space
+        - file-integrity-issues
+        - list-audits
+        - estimate-leakage
+        - accuracy-interval
+        - explain-check
+
+  rovo:mcp:
+    - key: holdout-mcp
+      name: Holdout eval integrity
+      tools:
+        - audit-experiment
+        - audit-space
+        - list-audits
+        - estimate-leakage
+        - accuracy-interval
+        - explain-check
+
+  action:
+    - key: audit-experiment
+      name: Audit experiment page
+      function: action-audit-page
+      actionVerb: GET
+      description: >
+        Audit a Confluence page reporting an ML result. Returns a 0-100 integrity score, an A-F grade and
+        each finding (train/test leakage, test-set tuning, weak statistics) with quoted evidence and a fix.
+        Defaults to the current page.
+      inputs:
+        pageId:
+          title: Page ID or link
+          type: string
+          required: false
+          description: Confluence page ID or URL. Leave empty to audit the page the user is viewing.
+        force:
+          title: Force re-audit
+          type: boolean
+          required: false
+          description: Re-run the checks even if the page has not changed since the last audit.
+
+    - key: audit-space
+      name: Audit space
+      function: action-audit-space
+      actionVerb: GET
+      description: >
+        Find every page in a Confluence space that reports experiment results, audit each one, and
+        return them ranked from weakest to strongest.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: true
+          description: Key of the Confluence space, for example ML.
+        limit:
+          title: Maximum pages
+          type: integer
+          required: false
+          description: Maximum number of experiment pages to audit (default 15).
+
+    - key: file-integrity-issues
+      name: File integrity issues
+      function: action-file-issues
+      actionVerb: CREATE
+      description: >
+        Create one Jira issue per finding on an audited page, with evidence and fix, linked to the page.
+        Holdout comments when a later page version resolves it. Call only after the user agrees and names
+        the project.
+      inputs:
+        pageId:
+          title: Page ID or link
+          type: string
+          required: false
+          description: Experiment page. Leave empty for the current page.
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: Key of the Jira project to create issues in, for example ML.
+        minSeverity:
+          title: Minimum severity
+          type: string
+          required: false
+          description: One of critical, high, medium, low. Defaults to high.
+
+    - key: list-audits
+      name: List audits
+      function: action-list-audits
+      actionVerb: GET
+      description: >
+        Summarise all experiments Holdout has audited on this site: totals, average score, grade
+        distribution, the weakest pages and the most common problems.
+      inputs:
+        includeAll:
+          title: Include all
+          type: boolean
+          required: false
+          description: Reserved; the summary always covers every audited page.
+
+    - key: estimate-leakage
+      name: Estimate split leakage
+      function: action-leakage
+      actionVerb: GET
+      description: >
+        Estimate the share of test items with a near-identical sibling in training when each source
+        appears as k versions and the split is per item. Optionally splits a reported accuracy into
+        exposed and unseen parts.
+      inputs:
+        versionsPerSample:
+          title: Versions per source
+          type: integer
+          required: true
+          description: Number of near-identical versions of each source (augmented copies, frames, slices).
+        testFraction:
+          title: Test fraction
+          type: number
+          required: true
+          description: Share of items in the test set, as 0.2 or 20.
+        reportedAccuracy:
+          title: Reported accuracy
+          type: number
+          required: false
+          description: Accuracy the experiment reports, as 0.982 or 98.2.
+        copyAccuracy:
+          title: Accuracy on exposed copies
+          type: number
+          required: false
+          description: Assumed accuracy on test items that have a copy in training. Defaults to 1.0.
+
+    - key: accuracy-interval
+      name: Confidence interval for accuracy
+      function: action-confidence
+      actionVerb: GET
+      description: >
+        Wilson 95% confidence interval for an accuracy measured on a test set of a given size, and the
+        smallest difference between two models that the test set can resolve.
+      inputs:
+        accuracy:
+          title: Accuracy
+          type: number
+          required: true
+          description: Accuracy as 0.964 or 96.4.
+        testSize:
+          title: Test set size
+          type: integer
+          required: true
+          description: Number of test items.
+
+    - key: explain-check
+      name: Explain check
+      function: action-explain
+      actionVerb: GET
+      description: Explain what a Holdout check (for example HO-102) looks for and how it decides.
+      inputs:
+        checkId:
+          title: Check ID
+          type: string
+          required: true
+          description: Holdout check identifier such as HO-101.
+
+  confluence:contentBylineItem:
+    - key: holdout-byline
+      resource: byline
+      render: native
+      resolver:
+        function: resolver
+      title: Holdout
+      tooltip: Check this experiment for leakage and weak evaluation
+      icon: resource:assets;icons/holdout.svg
+      viewportContainer: modal
+      viewportSize:
+        width: 1000px
+        height: 88vh
+      dynamicProperties:
+        function: byline-props
+
+  confluence:globalPage:
+    - key: holdout-dashboard
+      resource: dashboard
+      render: native
+      resolver:
+        function: resolver
+      title: Holdout
+      icon: resource:assets;icons/holdout.svg
+      route: holdout
+
+  jira:issuePanel:
+    - key: holdout-issue-panel
+      resource: issue
+      render: native
+      resolver:
+        function: resolver
+      title: Holdout evaluation integrity
+      icon: resource:assets;icons/holdout.svg
+
+  trigger:
+    - key: holdout-page-trigger
+      function: page-event
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: byline-props
+      handler: index.bylineProps
+    - key: page-event
+      handler: index.onPageEvent
+      timeoutSeconds: 60
+    - key: action-audit-page
+      handler: index.actionAuditPage
+    - key: action-audit-space
+      handler: index.actionAuditSpace
+      timeoutSeconds: 120
+    - key: action-file-issues
+      handler: index.actionFileIssues
+      timeoutSeconds: 60
+    - key: action-list-audits
+      handler: index.actionListAudits
+    - key: action-leakage
+      handler: index.actionLeakage
+    - key: action-confidence
+      handler: index.actionConfidence
+    - key: action-explain
+      handler: index.actionExplain
+
+resources:
+  - key: byline
+    path: src/frontend/byline.jsx
+  - key: dashboard
+    path: src/frontend/dashboard.jsx
+  - key: issue
+    path: src/frontend/issue.jsx
+  - key: assets
+    path: resource
+
+permissions:
+  scopes:
+    - read:page:confluence
+    - read:space:confluence
+    - read:attachment:confluence
+    - read:confluence-content.summary
+    - read:jira-work
+    - write:jira-work
+    - storage:app

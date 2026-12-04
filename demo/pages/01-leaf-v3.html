@@ -1,0 +1,25 @@
+<h2>Summary</h2>
+<p>MobileNetV3-Large fine-tuned on the PlantLeaf-3 release reaches <strong>98.2% accuracy</strong> on the test set, up from 91.0% for the ResNet-18 baseline. We propose shipping v3 to the field-scouting app this sprint.</p>
+<h2>Data</h2>
+<p>PlantLeaf-3 is distributed already augmented: the release contains 8 versions per original photo (flips, 90° rotations, brightness and blur edits), 13,600 images across 3 classes.</p>
+<p>We randomly split the images 80/20 into training and test sets with <code>train_test_split(stratify=y, random_state=0)</code>.</p>
+<h2>Training</h2>
+<p>ImageNet-pretrained MobileNetV3-Large, AdamW, lr 3e-4, 30 epochs, batch 64. The best epoch was selected on the test set accuracy.</p>
+<h2>Results</h2>
+<table><tbody>
+<tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th></tr>
+<tr><td>ResNet-18 (baseline)</td><td>91.0%</td><td>0.905</td></tr>
+<tr><td>MobileNetV3-Large</td><td>98.2%</td><td>0.981</td></tr>
+</tbody></table>
+<p>Test set: 2,720 test images.</p>
+<ac:structured-macro ac:name="code"><ac:parameter ac:name="title">train files (sample)</ac:parameter><ac:plain-text-body><![CDATA[train/healthy/leaf_0042.jpg
+train/healthy/leaf_0042_flip.jpg
+train/healthy/leaf_0042_rot90.jpg
+train/rust/leaf_0107_bright2.jpg
+train/rust/leaf_0107.jpg
+train/blight/leaf_0311_blur.jpg
+train/blight/leaf_0388.jpg]]></ac:plain-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="code"><ac:parameter ac:name="title">test files (sample)</ac:parameter><ac:plain-text-body><![CDATA[test/healthy/leaf_0042_rot180.jpg
+test/rust/leaf_0107_flip.jpg
+test/blight/leaf_0311.jpg
+test/blight/leaf_0512.jpg]]></ac:plain-text-body></ac:structured-macro>

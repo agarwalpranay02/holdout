@@ -1,0 +1,125 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeService, leakageCalculator, confidenceInterval, explainCheck } = require('../src/service');
+const { makeStore } = require('../src/platform/store');
+
+const page = (f) => fs.readFileSync(path.join(__dirname, '..', 'demo', 'pages', f), 'utf8');
+
+function memoryKvs() {
+  const m = new Map();
+  return {
+    kvs: {
+      get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : undefined),
+      set: async (k, v) => void m.set(k, structuredClone(v)),
+      query() {
+        let prefix = '';
+        const q = {
+          where: (_p, c) => ((prefix = c.prefix), q),
+          limit: () => q,
+          cursor: () => q,
+          getMany: async () => ({ results: [...m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value })) })
+        };
+        return q;
+      }
+    },
+    WhereConditions: { beginsWith: (prefix) => ({ prefix }) }
+  };
+}
+
+function setup(storage) {
+  const state = { storage, version: 1, comments: [], issues: [] };
+  const confluence = {
+    getPage: async (id) => ({ id: String(id), title: 'EXP-014 Leaf v3', storage: state.storage, version: state.version, spaceKey: 'ML', url: 'https://x/wiki/p/1' }),
+    getSplitManifest: async () => null,
+    visiblePageIds: async (ids) => new Set(ids.filter((id) => id !== 'secret')),
+    getSpaceByKey: async () => ({ id: '9', key: 'ML', name: 'ML' }),
+    listSpacePages: async () => [{ id: '1', title: 'EXP-014', body: { storage: { value: state.storage } } }, { id: '2', title: 'Offsite', body: { storage: { value: '<p>lunch</p>' } } }]
+  };
+  const jira = {
+    createIssue: async (f) => {
+      const key = `ML-${state.issues.length + 1}`;
+      state.issues.push({ key, ...f });
+      return { key, id: String(state.issues.length), type: 'Bug' };
+    },
+    addRemoteLink: async () => ({}),
+    addComment: async (key, body) => state.comments.push({ key, body })
+  };
+  const store = makeStore(memoryKvs());
+  const svc = makeService({ confluence, jira, store, log: { warn() {} } });
+  return { svc, state, store };
+}
+
+test('audit is cached per page version and re-run on edit', async () => {
+  const { svc, state } = setup(page('01-leaf-v3.html'));
+  const a = await svc.audit('1');
+  assert.equal(a.cached, false);
+  assert.equal((await svc.audit('1')).cached, true);
+  state.version = 2;
+  assert.equal((await svc.audit('1')).cached, false);
+});
+
+test('filing issues is idempotent and only files high+ by default', async () => {
+  const { svc, state } = setup(page('01-leaf-v3.html'));
+  const r1 = await svc.fileIssues('1', 'ML');
+  assert.equal(r1.created.length, 3);
+  assert.ok(r1.created.every((c) => ['critical', 'high'].includes(c.severity)));
+  const r2 = await svc.fileIssues('1', 'ML');
+  assert.equal(r2.created.length, 0);
+  assert.equal(r2.skipped.length, 3);
+  assert.ok(state.issues[0].labels.includes('holdout'));
+  assert.equal(state.issues[0].description.type, 'doc');
+});
+
+test('fixing the page resolves the linked Jira issues, regressions reopen them', async () => {
+  const { svc, state, store } = setup(page('01-leaf-v3.html'));
+  await svc.fileIssues('1', 'ML');
+  state.storage = page('04-leaf-v4.html');
+  state.version = 2;
+  const r = await svc.audit('1');
+  assert.equal(r.audit.grade, 'A');
+  assert.equal(r.events.filter((e) => e.event === 'resolved').length, 3);
+  assert.equal(state.comments.length, 3);
+  assert.equal((await store.getIssueLink('ML-1')).state, 'resolved');
+  state.storage = page('01-leaf-v3.html');
+  state.version = 3;
+  const back = await svc.audit('1');
+  assert.equal(back.events.filter((e) => e.event === 'regressed').length, 3);
+  assert.equal((await store.history('1')).length, 3);
+});
+
+test('space audit skips non-experiment pages and dashboard aggregates', async () => {
+  const { svc } = setup(page('02-brain-mri.html'));
+  const r = await svc.auditSpace('ML');
+  assert.equal(r.audited, 1);
+  const d = await svc.dashboard();
+  assert.equal(d.total, 1);
+  await svc.audit('secret');
+  assert.equal((await svc.dashboard()).total, 1, 'pages the viewer cannot see are hidden');
+  assert.equal(d.atRisk, 1);
+  assert.ok(d.topChecks.some((c) => c.id === 'HO-103'));
+});
+
+test('background audits ignore pages that are not experiments', async () => {
+  const { svc } = setup('<p>Team offsite agenda</p>');
+  const r = await svc.audit('5', { as: 'app', onlyExperiments: true });
+  assert.equal(r.audit, null);
+});
+
+test('leakage calculator reproduces the paper and accepts percentages', () => {
+  const r = leakageCalculator({ versionsPerSample: 4, testFraction: 20, reportedAccuracy: 98.2 });
+  assert.equal(r.exposurePct, '99.2%');
+  assert.equal(r.freshIdentifiable, true);
+  const r2 = leakageCalculator({ versionsPerSample: 2, testFraction: 0.2, reportedAccuracy: 0.9 });
+  assert.ok(Math.abs(r2.freshAccuracy - 0.5) < 1e-9);
+  assert.throws(() => leakageCalculator({ versionsPerSample: 0, testFraction: 0.2 }));
+});
+
+test('confidence interval and check explanations', () => {
+  const ci = confidenceInterval({ accuracy: 96.4, testSize: 394 });
+  assert.ok(ci.ci95[0] < 0.964 && ci.ci95[1] > 0.964);
+  assert.ok(explainCheck('ho-102').how.includes('1 - t^(k-1)'));
+  assert.ok(explainCheck('nope').error);
+});

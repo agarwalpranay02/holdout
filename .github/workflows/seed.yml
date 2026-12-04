@@ -1,0 +1,24 @@
+name: Seed demo content
+
+on:
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Reset the experiment pages to their original (unfixed) content"
+        type: boolean
+        default: false
+
+env:
+  SITE: pranayagarwal2511.atlassian.net
+  ATLASSIAN_EMAIL: ${{ secrets.FORGE_EMAIL }}
+  ATLASSIAN_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/seed.mjs ${{ inputs.reset && '--reset' || '' }}
