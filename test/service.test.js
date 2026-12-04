@@ -30,7 +30,7 @@ function memoryKvs() {
 }
 
 function setup(storage) {
-  const state = { storage, version: 1, comments: [], issues: [] };
+  const state = { storage, version: 1, comments: [], issues: [], props: {} };
   const confluence = {
     getPage: async (id) => ({ id: String(id), title: 'EXP-014 Leaf v3', storage: state.storage, version: state.version, spaceKey: 'ML', url: 'https://x/wiki/p/1' }),
     getSplitManifest: async () => null,
@@ -45,6 +45,8 @@ function setup(storage) {
       return { key, id: String(state.issues.length), type: 'Bug' };
     },
     addRemoteLink: async () => ({}),
+    setIssueProperty: async (key, k, v) => void (state.props[key] = structuredClone(v)),
+    getIssueProperty: async (key) => (state.props[key] ? structuredClone(state.props[key]) : null),
     addComment: async (key, body) => state.comments.push({ key, body })
   };
   const store = makeStore(memoryKvs());
@@ -88,6 +90,20 @@ test('fixing the page resolves the linked Jira issues, regressions reopen them',
   const back = await svc.audit('1');
   assert.equal(back.events.filter((e) => e.event === 'regressed').length, 3);
   assert.equal((await store.history('1')).length, 3);
+  assert.equal(state.props['ML-1'].state, 'open');
+  assert.equal(state.props['ML-1'].trail.length, 3);
+});
+
+test('the Jira panel reads the link from the issue and audits live', async () => {
+  const { svc, state } = setup(page('01-leaf-v3.html'));
+  await svc.fileIssues('1', 'ML');
+  let ctx = await svc.issueContext('ML-1');
+  assert.equal(ctx.linked, true);
+  assert.equal(ctx.resolved, false);
+  state.storage = page('04-leaf-v4.html');
+  ctx = await svc.issueContext('ML-1');
+  assert.equal(ctx.resolved, true);
+  assert.equal((await svc.issueContext('ML-99')).linked, false);
 });
 
 test('space audit skips non-experiment pages and dashboard aggregates', async () => {

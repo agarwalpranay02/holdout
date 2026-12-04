@@ -25,6 +25,26 @@ function makeService({ confluence, jira, store, log = console }) {
     }
   }
 
+  async function safeProperty(issueKey, value, as) {
+    try {
+      await jira.setIssueProperty(issueKey, 'holdout', value, as);
+    } catch (e) {
+      log.warn && log.warn(`issue property failed for ${issueKey}: ${e.message}`);
+    }
+  }
+
+  async function updateTrail(issueKey, audit, state) {
+    if (!jira.getIssueProperty) return;
+    try {
+      const v = (await jira.getIssueProperty(issueKey, 'holdout', 'app')) || {};
+      const trail = (v.trail || []).filter((t) => t.version !== audit.version);
+      trail.push(point(audit));
+      await jira.setIssueProperty(issueKey, 'holdout', { ...v, state, trail: trail.slice(-20) }, 'app');
+    } catch (e) {
+      log.warn && log.warn(`trail update failed for ${issueKey}: ${e.message}`);
+    }
+  }
+
   /** Close the loop with Jira: comment when a linked finding disappears or returns. */
   async function syncIssues(audit) {
     const links = await store.getLinks(audit.pageId);
@@ -38,11 +58,15 @@ function makeService({ confluence, jira, store, log = console }) {
           const prev = CHECKS.find((c) => c.id === checkId);
           await jira.addComment(issueKey, adf.resolvedComment(audit, { id: checkId, title: prev ? prev.title : checkId }), 'app');
           await store.setIssueState(issueKey, 'resolved');
+          await updateTrail(issueKey, audit, 'resolved');
           events.push({ issueKey, checkId, event: 'resolved' });
         } else if (active.has(checkId) && state === 'resolved') {
           await jira.addComment(issueKey, adf.regressionComment(audit, { id: checkId }), 'app');
           await store.setIssueState(issueKey, 'open');
+          await updateTrail(issueKey, audit, 'open');
           events.push({ issueKey, checkId, event: 'regressed' });
+        } else {
+          await updateTrail(issueKey, audit, state);
         }
       } catch (e) {
         log.warn && log.warn(`issue sync failed for ${issueKey}: ${e.message}`);
@@ -101,6 +125,8 @@ function makeService({ confluence, jira, store, log = console }) {
         log.warn && log.warn(`remote link failed: ${e.message}`);
       }
       await store.saveLink(a.pageId, f.id, issue.key, f.title);
+      // Forge storage is per product, so the link also lives on the issue itself for the Jira panel.
+      await safeProperty(issue.key, { pageId: a.pageId, pageTitle: a.title, url: a.url, checkId: f.id, title: f.title, state: 'open', trail: [point(a)] }, as);
       created.push({ checkId: f.id, issueKey: issue.key, severity: f.severity, title: f.title });
     }
     return { pageId: a.pageId, title: a.title, projectKey, created, skipped };
@@ -158,8 +184,34 @@ function makeService({ confluence, jira, store, log = console }) {
     };
   }
 
-  return { audit, fileIssues, auditSpace, dashboard, syncIssues };
+  /**
+   * Jira side: read the link from the issue property and audit the page live,
+   * so the panel never depends on Confluence-side storage.
+   */
+  async function issueContext(issueKey, as = 'user') {
+    let link = jira.getIssueProperty ? await jira.getIssueProperty(issueKey, 'holdout', as) : null;
+    if ((!link || !link.pageId) && jira.getIssue && jira.getRemoteLinks) {
+      // Fallback for issues filed before the property existed: labels carry the check, the remote link the page.
+      try {
+        const issue = await jira.getIssue(issueKey, as);
+        const label = ((issue && issue.fields && issue.fields.labels) || []).find((l) => /^ho-\d{3}$/.test(l));
+        const remote = (await jira.getRemoteLinks(issueKey, as)).map((r) => r.object && r.object.url).find((u) => /\/pages\/\d+/.test(u || ''));
+        if (label && remote) link = { pageId: remote.match(/\/pages\/(\d+)/)[1], checkId: label.toUpperCase(), title: label.toUpperCase(), trail: [] };
+      } catch (e) {
+        link = null;
+      }
+    }
+    if (!link || !link.pageId) return { linked: false, issueKey };
+    const page = await confluence.getPage(link.pageId, as);
+    const a = auditPage(page, { manifest: await loadManifest(page.id, as) });
+    const finding = a.findings.find((f) => f.id === link.checkId) || null;
+    return { linked: true, issueKey, checkId: link.checkId, checkTitle: link.title, resolved: !finding, finding, audit: brief(a), history: link.trail || [] };
+  }
+
+  return { audit, fileIssues, auditSpace, dashboard, syncIssues, issueContext };
 }
+
+const point = (a) => ({ at: a.auditedAt, version: a.version, score: a.score, grade: a.grade });
 
 /** Compact view of an audit for lists, the agent and MCP clients. */
 function brief(a) {

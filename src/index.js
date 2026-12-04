@@ -77,11 +77,7 @@ resolver.define('spaces', safe(async () => ({ spaces: (await confluence.listSpac
 resolver.define('issueContext', safe(async ({ context }) => {
   const issueKey = context && context.extension && context.extension.issue && context.extension.issue.key;
   if (!issueKey) return { linked: false };
-  const link = await store.getIssueLink(issueKey);
-  if (!link) return { linked: false, issueKey };
-  const { audit, history } = await service.audit(link.pageId, { as: 'user' });
-  const finding = audit.findings.find((f) => f.id === link.checkId) || null;
-  return { linked: true, issueKey, checkId: link.checkId, checkTitle: link.title, resolved: !finding, finding, audit: brief(audit), history };
+  return service.issueContext(issueKey, 'user');
 }));
 
 exports.resolver = resolver.getDefinitions();

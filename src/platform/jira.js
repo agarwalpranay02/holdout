@@ -50,4 +50,22 @@ async function getIssue(issueKey, as = 'user') {
   return call('jira', as, route`/rest/api/3/issue/${issueKey}?fields=summary,status,labels`);
 }
 
-module.exports = { listProjects, pickIssueType, createIssue, addRemoteLink, addComment, getIssue };
+async function setIssueProperty(issueKey, key, value, as = 'user') {
+  return call('jira', as, route`/rest/api/3/issue/${issueKey}/properties/${key}`, { method: 'PUT', body: JSON.stringify(value) });
+}
+
+async function getIssueProperty(issueKey, key, as = 'user') {
+  try {
+    const r = await call('jira', as, route`/rest/api/3/issue/${issueKey}/properties/${key}`);
+    return r ? r.value : null;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+async function getRemoteLinks(issueKey, as = 'user') {
+  return (await call('jira', as, route`/rest/api/3/issue/${issueKey}/remotelink`)) || [];
+}
+
+module.exports = { getRemoteLinks, setIssueProperty, getIssueProperty, listProjects, pickIssueType, createIssue, addRemoteLink, addComment, getIssue };
