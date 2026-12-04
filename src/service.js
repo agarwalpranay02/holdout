@@ -196,7 +196,10 @@ function makeService({ confluence, jira, store, log = console }) {
         const issue = await jira.getIssue(issueKey, as);
         const label = ((issue && issue.fields && issue.fields.labels) || []).find((l) => /^ho-\d{3}$/.test(l));
         const remote = (await jira.getRemoteLinks(issueKey, as)).map((r) => r.object && r.object.url).find((u) => /\/pages\/\d+/.test(u || ''));
-        if (label && remote) link = { pageId: remote.match(/\/pages\/(\d+)/)[1], checkId: label.toUpperCase(), title: label.toUpperCase(), trail: [] };
+        if (label && remote) {
+          const c = CHECKS.find((x) => x.id === label.toUpperCase());
+          link = { pageId: remote.match(/\/pages\/(\d+)/)[1], checkId: label.toUpperCase(), title: c ? c.title : label.toUpperCase(), trail: [] };
+        }
       } catch (e) {
         link = null;
       }
