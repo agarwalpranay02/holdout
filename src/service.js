@@ -224,7 +224,7 @@ function brief(a) {
     grade: a.grade,
     verdict: a.verdict,
     counts: a.counts,
-    headline: a.headline ? `${a.headline.name} ${pct(a.headline.value)}` : null,
+    headline: a.headline ? `${{ accuracy: 'Accuracy', f1: 'F1', auc: 'AUC' }[a.headline.name] || a.headline.name} ${pct(a.headline.value)}` : null,
     topFindings: a.findings.slice(0, 3).map((f) => `${f.severity.toUpperCase()} ${f.id}: ${f.title}`),
     auditedAt: a.auditedAt
   };

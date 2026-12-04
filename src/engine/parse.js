@@ -156,7 +156,7 @@ const P = {
   seeds: /\b(seeds?|random states?|runs|repetitions|repeats|trials)\b/i,
   multiRun: /\b((\d+|three|five|ten|multiple|several)\s+(random\s+)?(seeds|runs|repetitions|trials|folds)|averaged over|mean (±|\+\/-) ?(std|sd)|across (\d+|three|five|ten) (seeds|runs))\b/i,
   spread: /±|\+\/-|\bstd\b|\bstandard deviation\b|\bconfidence interval\b|\b95% ci\b|\bci\b|\berror bars?\b|\bbootstrap/i,
-  dedup: /\b(de-?dup(licat(ed|ion|e))?|near[- ]duplicate|perceptual hash|phash|dhash|ahash|image hash|augleak|leakage (audit|check)|checked for (duplicates|overlap|leakage)|hash(ed)? (the )?(images|files))\b/i,
+  dedup: /\b(de-?dup(licat(ed|ion|e))?|near[- ]duplicate|perceptual hash|phash|dhash|ahash|image hash|augleak|leakage (audit|check)|check(ed|ing)? for (duplicat\w*|overlap|leakage)|hash(ed)? (the )?(images|files)|duplicate \w+ (records|rows|entries) across)\b/i,
   preprocessingLeak: /\b(normali[sz]|standardi[sz]|scal(ed|ing|er)|min[- ]?max|z[- ]?score|pca|feature selection|smote|over-?sampl|under-?sampl|imput|tf-?idf|vocabular)[^.]{0,80}\b(before (the )?(train[- ]test )?split|(on|using|across|over|to) the (whole|entire|full|complete) (data ?set|data|corpus)|prior to splitting)\b/i,
   imbalance: /\b(imbalanc|unbalanc|class ratio|minority class|majority class|rare class|long[- ]tail|skew(ed)? (class|label))/i,
   baseline: /\b(baselines?|compared (to|with|against)|vs\.?|versus|outperform|prior (work|methods?|art)|benchmark against|ablation)\b/i,

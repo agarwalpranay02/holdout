@@ -190,7 +190,12 @@ export function FindingCard({ finding, issueKey, issueState, action }) {
           <Box xcss={quote}>
             <Stack space="space.050">
               <Text size="small" color="color.text.subtle">From the page</Text>
-              <Text size="small">{finding.evidence}</Text>
+              {String(finding.evidence)
+                .split('\n')
+                .filter(Boolean)
+                .map((line, i) => (
+                  <Text key={i} size="small">{line}</Text>
+                ))}
             </Stack>
           </Box>
         ) : null}
@@ -221,5 +226,8 @@ export function StatTile({ label, value, hint, icon }) {
     </Box>
   );
 }
+
+export const METRIC_NAME = { accuracy: 'Accuracy', f1: 'F1', auc: 'AUC', precision: 'Precision', recall: 'Recall', map: 'mAP', dice: 'Dice/IoU' };
+export const metricText = (m) => `${METRIC_NAME[m.name] || m.name} ${m.name === 'f1' || m.name === 'auc' ? m.value.toFixed(3) : pct(m.value)}`;
 
 export const exposureOf = (k, t) => (k <= 1 ? 0 : 1 - Math.pow(t, k - 1));

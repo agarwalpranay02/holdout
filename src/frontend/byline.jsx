@@ -4,7 +4,7 @@ import ForgeReconciler, {
   Tabs, TabList, Tab, TabPanel, LineChart, DynamicTable, EmptyState, Range, Link, Lozenge, xcss
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { Medallion, Counts, ScoreBar, FindingCard, MetricChips, GradeLozenge, StatTile, pct, when, exposureOf } from './ui';
+import { Medallion, Counts, ScoreBar, FindingCard, MetricChips, GradeLozenge, StatTile, pct, when, exposureOf, metricText, METRIC_NAME } from './ui';
 
 const page = xcss({ padding: 'space.300', maxWidth: '980px' });
 const section = xcss({ paddingBlockStart: 'space.200' });
@@ -24,7 +24,7 @@ function Header({ audit, onReaudit, busy, cached }) {
           <Text>{audit.verdict}</Text>
           <Counts counts={audit.counts} />
           <Text size="small" color="color.text.subtlest">
-            {`${audit.title} · version ${audit.version ?? '—'} · audited ${when(audit.auditedAt)}${cached ? ' (unchanged since)' : ''} · engine ${audit.engine}`}
+            {`${audit.title} · version ${audit.version ?? '—'} · audited ${when(audit.auditedAt)}${cached ? ', no edits since' : ''} · engine ${audit.engine}`}
           </Text>
         </Stack>
       </Inline>
@@ -93,7 +93,7 @@ function LeakageMath({ audit }) {
         <Range id="a" min={50} max={100} step={0.1} value={acc} onChange={(v) => setAcc(Number(v))} />
       </Stack>
       <LineChart data={curve} xAccessor="k" yAccessor="exposure" title="Exposure grows fast with copies per source" subtitle={`Share of test items with a sibling in training, at ${t}% test`} height={260} />
-      {ctx.k ? <Text size="small" color="color.text.subtlest">{`Values preset from the page: k = ${ctx.k}${ctx.testFraction ? `, test = ${pct(ctx.testFraction, 0)}` : ''}${audit.headline ? `, ${audit.headline.name} ${pct(audit.headline.value)}` : ''}.`}</Text> : null}
+      {ctx.k ? <Text size="small" color="color.text.subtlest">{`Values preset from the page: k = ${ctx.k}${ctx.testFraction ? `, test = ${pct(ctx.testFraction, 0)}` : ''}${audit.headline ? `, ${METRIC_NAME[audit.headline.name] || audit.headline.name} ${pct(audit.headline.value)}` : ''}.`}</Text> : null}
     </Stack>
   );
 }
@@ -296,7 +296,7 @@ function App() {
         </Tabs>
         {audit.context && audit.context.metrics && audit.context.metrics.length ? (
           <Text size="small" color="color.text.subtlest">
-            {`Read from the page: ${audit.context.metrics.slice(0, 6).map((m) => `${m.name} ${pct(m.value)}`).join(' · ')}${audit.context.manifest ? ` · file manifest: ${audit.context.manifest}` : ''}`}
+            {`Read from the page: ${audit.context.metrics.slice(0, 6).map(metricText).join(' · ')}${audit.context.manifest ? ` · file lists: ${audit.context.manifest}` : ''}`}
           </Text>
         ) : null}
       </Stack>
