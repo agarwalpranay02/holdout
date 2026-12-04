@@ -57,7 +57,10 @@ jobs:
         if: inputs.register == true
         run: |
           if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
-            npx forge register "Holdout" --non-interactive --accept-terms
+            npx forge developer-spaces list --non-interactive --json | tee /tmp/spaces.json
+            SPACE_ID=$(node -e "const j=JSON.parse(require('fs').readFileSync('/tmp/spaces.json','utf8')); const a=Array.isArray(j)?j:(j.developerSpaces||j.spaces||j.data||[]); console.log((a[0]&&(a[0].id||a[0].developerSpaceId))||'')")
+            echo "Developer Space: $SPACE_ID"
+            npx forge register "Holdout" --non-interactive --accept-terms --developer-space-id "$SPACE_ID"
             git config user.name "Pranay Agarwal"
             git config user.email "agarwalpranay02@users.noreply.github.com"
             git add manifest.yml
