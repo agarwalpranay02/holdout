@@ -1,5 +1,5 @@
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/63e01d3c-1715-413b-97e4-65c08a2bf1e6
   runtime:
     name: nodejs24.x
     memoryMB: 512
@@ -8,15 +8,18 @@ modules:
   rovo:agent:
     - key: holdout-agent
       name: Holdout
-      description: Reviews ML experiment reports for data leakage, test-set tuning and weak statistics, explains the fix and files it in Jira.
+      description: Reviews ML experiment reports for data leakage, test-set tuning and
+        weak statistics, explains the fix and files it in Jira.
       icon: resource:assets;icons/holdout.svg
       prompt: resource:assets;prompts/agent.md
       conversationStarters:
         - Can I trust the result on this page?
         - Audit every experiment in this space
-        - If each image has 8 augmented copies and we test on 20%, how much leaks?
+        - If each image has 8 augmented copies and we test on 20%, how much
+          leaks?
         - File Jira issues for the critical findings
-      followUpPrompt: Suggest the single most useful next step, such as filing the critical findings in Jira or checking the confidence interval.
+      followUpPrompt: Suggest the single most useful next step, such as filing the
+        critical findings in Jira or checking the confidence interval.
       actions:
         - audit-experiment
         - audit-space
@@ -43,28 +46,31 @@ modules:
       function: action-audit-page
       actionVerb: GET
       description: >
-        Audit a Confluence page reporting an ML result. Returns a 0-100 integrity score, an A-F grade and
-        each finding (train/test leakage, test-set tuning, weak statistics) with quoted evidence and a fix.
+        Audit a Confluence page reporting an ML result. Returns a 0-100
+        integrity score, an A-F grade and each finding (train/test leakage,
+        test-set tuning, weak statistics) with quoted evidence and a fix.
         Defaults to the current page.
       inputs:
         pageId:
           title: Page ID or link
           type: string
           required: false
-          description: Confluence page ID or URL. Leave empty to audit the page the user is viewing.
+          description: Confluence page ID or URL. Leave empty to audit the page the user
+            is viewing.
         force:
           title: Force re-audit
           type: boolean
           required: false
-          description: Re-run the checks even if the page has not changed since the last audit.
+          description: Re-run the checks even if the page has not changed since the last
+            audit.
 
     - key: audit-space
       name: Audit space
       function: action-audit-space
       actionVerb: GET
       description: >
-        Find every page in a Confluence space that reports experiment results, audit each one, and
-        return them ranked from weakest to strongest.
+        Find every page in a Confluence space that reports experiment results,
+        audit each one, and return them ranked from weakest to strongest.
       inputs:
         spaceKey:
           title: Space key
@@ -82,9 +88,9 @@ modules:
       function: action-file-issues
       actionVerb: CREATE
       description: >
-        Create one Jira issue per finding on an audited page, with evidence and fix, linked to the page.
-        Holdout comments when a later page version resolves it. Call only after the user agrees and names
-        the project.
+        Create one Jira issue per finding on an audited page, with evidence and
+        fix, linked to the page. Holdout comments when a later page version
+        resolves it. Call only after the user agrees and names the project.
       inputs:
         pageId:
           title: Page ID or link
@@ -107,8 +113,9 @@ modules:
       function: action-list-audits
       actionVerb: GET
       description: >
-        Summarise all experiments Holdout has audited on this site: totals, average score, grade
-        distribution, the weakest pages and the most common problems.
+        Summarise all experiments Holdout has audited on this site: totals,
+        average score, grade distribution, the weakest pages and the most common
+        problems.
       inputs:
         includeAll:
           title: Include all
@@ -121,15 +128,17 @@ modules:
       function: action-leakage
       actionVerb: GET
       description: >
-        Estimate the share of test items with a near-identical sibling in training when each source
-        appears as k versions and the split is per item. Optionally splits a reported accuracy into
-        exposed and unseen parts.
+        Estimate the share of test items with a near-identical sibling in
+        training when each source appears as k versions and the split is per
+        item. Optionally splits a reported accuracy into exposed and unseen
+        parts.
       inputs:
         versionsPerSample:
           title: Versions per source
           type: integer
           required: true
-          description: Number of near-identical versions of each source (augmented copies, frames, slices).
+          description: Number of near-identical versions of each source (augmented copies,
+            frames, slices).
         testFraction:
           title: Test fraction
           type: number
@@ -144,15 +153,17 @@ modules:
           title: Accuracy on exposed copies
           type: number
           required: false
-          description: Assumed accuracy on test items that have a copy in training. Defaults to 1.0.
+          description: Assumed accuracy on test items that have a copy in training.
+            Defaults to 1.0.
 
     - key: accuracy-interval
       name: Confidence interval for accuracy
       function: action-confidence
       actionVerb: GET
       description: >
-        Wilson 95% confidence interval for an accuracy measured on a test set of a given size, and the
-        smallest difference between two models that the test set can resolve.
+        Wilson 95% confidence interval for an accuracy measured on a test set of
+        a given size, and the smallest difference between two models that the
+        test set can resolve.
       inputs:
         accuracy:
           title: Accuracy
@@ -169,7 +180,8 @@ modules:
       name: Explain check
       function: action-explain
       actionVerb: GET
-      description: Explain what a Holdout check (for example HO-102) looks for and how it decides.
+      description: Explain what a Holdout check (for example HO-102) looks for and how
+        it decides.
       inputs:
         checkId:
           title: Check ID
