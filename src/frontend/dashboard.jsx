@@ -93,11 +93,11 @@ function Overview({ data, onGoAudit }) {
       ) : null}
       <Inline space="space.300" shouldWrap alignBlock="start">
         <Box xcss={panel}>
-          <DonutChart data={donut} labelAccessor="grade" valueAccessor="count" colorAccessor="grade" colorPalette={donutPalette} title="Grades" subtitle="Across all audited experiments" width={360} height={300} />
+          <DonutChart data={donut} labelAccessor="grade" valueAccessor="count" colorAccessor="grade" colorPalette={donutPalette} title="Grades" subtitle="Across all audited experiments" width={300} height={300} />
         </Box>
         <Box xcss={panel}>
           {bars.length ? (
-            <HorizontalBarChart data={bars} xAccessor="check" yAccessor="pages" colorAccessor="severity" colorPalette={barPalette} title="Most common problems" subtitle="Number of pages with each finding" width={560} height={300} />
+            <HorizontalBarChart data={bars} xAccessor="check" yAccessor="pages" colorAccessor="severity" colorPalette={barPalette} title="Most common problems" subtitle="Number of pages with each finding" width={520} height={300} />
           ) : (
             <EmptyState header="No problems found" description="Every audited experiment passed all checks." />
           )}

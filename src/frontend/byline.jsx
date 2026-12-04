@@ -82,7 +82,7 @@ function LeakageMath({ audit }) {
       <Inline space="space.200" shouldWrap>
         <StatTile label="Exposed test items" value={pct(E)} hint={`k = ${k}, test = ${t}%`} icon="warning" />
         <StatTile label="Reported accuracy" value={`${acc.toFixed(1)}%`} hint="what the page claims" icon="graph-line" />
-        <StatTile label="Consistent with, on unseen data" value={fresh == null ? 'unknowable' : pct(fresh)} hint={fresh == null ? 'almost no clean test items left' : 'if copies are classified correctly'} icon="discover" />
+        <StatTile label="Consistent with, on unseen data" value={fresh == null ? 'Unknowable' : pct(fresh)} hint={fresh == null ? 'almost no clean test items left' : 'if copies are classified correctly'} icon="discover" />
       </Inline>
       <Stack space="space.100">
         <Label labelFor="k">{`Versions per source (k): ${k}`}</Label>
