@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Holdout · Is your test set really new?</title>
+  <meta name="description" content="Holdout audits ML experiment reports for data leakage and weak evaluation. Paste a report, attach a split file, and see what the headline number really measures.">
+  <meta property="og:title" content="Holdout: is your test set really new?">
+  <meta property="og:description" content="Audit an ML experiment report for leakage and weak evaluation in seconds. Runs in your browser; also ships as a Confluence and Jira app.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#F1F2EE">
+  <link rel="icon" href="assets/holdout.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <a class="skip" href="#audit">Skip to the auditor</a>
+
+  <header class="top">
+    <a class="brand" href="#" aria-label="Holdout home">
+      <img src="assets/holdout.svg" alt="" width="28" height="28">
+      <span>Holdout</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#audit">Audit a report</a>
+      <a href="#checks">Checks</a>
+      <a href="#atlassian">Confluence and Jira</a>
+      <a href="https://github.com/agarwalpranay02/holdout">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Is your test&nbsp;set really&nbsp;new?</h1>
+        <p class="lede">Many image datasets ship several edited copies of every photo. Split them at random and the copies land on both sides, so the model is tested on pictures it has already seen. Holdout reads your experiment report and tells you what the headline number really measures.</p>
+        <div class="cta">
+          <a class="button primary" href="#audit">Audit a report</a>
+          <a class="button" href="#atlassian">Use it in Confluence</a>
+        </div>
+      </div>
+
+      <figure class="sim" aria-labelledby="sim-caption">
+        <div class="sim-head">
+          <p id="sim-caption">Each column is one photo and its copies. <span class="key train">Training</span> <span class="key test">Test</span> <span class="key leak">Test, with a copy in training</span></p>
+          <button class="button small" id="shuffle" type="button">Split again</button>
+        </div>
+        <svg id="field" role="img" aria-label="Simulated random split of photos and their copies"></svg>
+        <div class="sim-controls">
+          <label>
+            <span>Copies per photo <output id="k-out">4</output></span>
+            <input id="k" type="range" min="1" max="12" step="1" value="4">
+          </label>
+          <label>
+            <span>Test share <output id="t-out">20%</output></span>
+            <input id="t" type="range" min="5" max="50" step="5" value="20">
+          </label>
+        </div>
+        <div class="sim-read">
+          <div><strong id="e-formula">99.2%</strong><span>of test images are expected to have a copy in training</span></div>
+          <div><strong id="e-sim">–</strong><span>test images in the split above have a copy in training</span></div>
+        </div>
+        <p class="formula">E = 1 − t<sup>k−1</sup></p>
+      </figure>
+    </section>
+
+    <section class="audit" id="audit" aria-labelledby="audit-title">
+      <div class="section-head">
+        <h2 id="audit-title">Audit a report</h2>
+        <p>Paste an experiment write-up as plain text or Markdown, or load an example. Nothing leaves your browser: the same audit engine that runs inside the Confluence app runs here.</p>
+      </div>
+
+      <div class="audit-grid">
+        <form class="editor" id="editor" autocomplete="off">
+          <fieldset class="presets">
+            <legend>Examples</legend>
+            <div id="presets" class="chips"></div>
+          </fieldset>
+          <label class="field">
+            <span>Report</span>
+            <textarea id="report" rows="18" spellcheck="false" placeholder="Model, data, how you split it, how you picked the model, and the results. Fenced code blocks titled “train files” and “test files” are read as file lists."></textarea>
+          </label>
+          <div class="file-row">
+            <label class="file">
+              <input id="csv" type="file" accept=".csv,.tsv,text/csv">
+              <span id="csv-label">Attach a split file (optional)</span>
+            </label>
+            <button class="link" id="csv-clear" type="button" hidden>Remove</button>
+          </div>
+          <p class="hint">A split file has a path column and a split column (train, test, val). Add a patient or source column to measure leakage by group.</p>
+          <button class="button primary wide" type="submit">Audit report</button>
+        </form>
+
+        <section class="report" id="report-out" aria-live="polite" aria-label="Audit result">
+          <div class="empty">
+            <p>Your audit appears here: a 0–100 integrity score, a grade, and each problem with the sentence it came from and how to fix it.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="checks" id="checks" aria-labelledby="checks-title">
+      <div class="section-head">
+        <h2 id="checks-title">Fourteen checks, no guesswork</h2>
+        <p>Every finding comes from a deterministic rule, so the same report always gets the same result. The score starts at 100 and loses 35 for a critical finding, 18 for high, 9 for medium and 4 for low. Any critical finding caps the grade at D.</p>
+      </div>
+      <div class="table-wrap">
+        <table id="check-table">
+          <thead><tr><th scope="col">Check</th><th scope="col">Severity</th><th scope="col">What it looks for</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="atlassian" id="atlassian" aria-labelledby="atl-title">
+      <div class="section-head">
+        <h2 id="atl-title">Built for the place your team writes results</h2>
+        <p>Holdout is also a Forge app for Confluence and Jira. It audits every experiment page as it is written and follows each problem until the fix is verified.</p>
+      </div>
+      <ol class="loop">
+        <li><h3>Audit on publish</h3><p>A grade appears in the page byline the moment a report is created or edited, and again when a split file is attached.</p></li>
+        <li><h3>File in Jira</h3><p>One click turns each finding into an issue with the evidence, the fix and a link back to the page.</p></li>
+        <li><h3>Verify the fix</h3><p>When the page is corrected, Holdout re-audits it and comments on the issue. The issue panel shows Fixed and verified.</p></li>
+        <li><h3>Ask Rovo</h3><p>The Holdout agent answers “Can we trust this result?”, audits spaces and files issues once you confirm. The same tools are served over MCP.</p></li>
+      </ol>
+      <p class="atl-links"><a class="button" href="https://github.com/agarwalpranay02/holdout#install">Install instructions</a> <a class="button" href="https://github.com/agarwalpranay02/holdout">Source code</a></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Holdout by <a href="https://pranay-agarwal.vercel.app">Pranay Agarwal</a>. The exposure maths comes from <a href="https://augleak.vercel.app">AugLeak</a>, an audit of copies across the split in public image datasets. MIT licensed.</p>
+  </footer>
+
+  <script src="assets/engine.js"></script>
+  <script src="assets/demos.js"></script>
+  <script src="assets/app.js"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>
