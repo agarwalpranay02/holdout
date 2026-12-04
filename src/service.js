@@ -166,7 +166,7 @@ function makeService({ confluence, jira, store, log = console }) {
       grades[a.grade] = (grades[a.grade] || 0) + 1;
       sum += a.score;
       for (const f of a.findings) {
-        byCheck[f.id] = byCheck[f.id] || { id: f.id, title: f.title, category: f.category, count: 0 };
+        byCheck[f.id] = byCheck[f.id] || { id: f.id, title: f.title, category: f.category, severity: f.severity, count: 0 };
         byCheck[f.id].count++;
         bySeverity[f.severity]++;
       }
@@ -179,7 +179,7 @@ function makeService({ confluence, jira, store, log = console }) {
       atRisk: audits.filter((a) => a.counts.critical > 0).length,
       grades,
       bySeverity,
-      topChecks: Object.values(byCheck).sort((x, y) => y.count - x.count).slice(0, 8),
+      topChecks: Object.values(byCheck).sort((x, y) => y.count - x.count || SEV_RANK[x.severity] - SEV_RANK[y.severity]).slice(0, 8),
       pages
     };
   }

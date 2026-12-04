@@ -23,6 +23,8 @@ const pad = xcss({ paddingBlockStart: 'space.250' });
 
 const GRADE_COLORS = { A: '#22A06B', B: '#6A9A23', C: '#B38600', D: '#E56910', F: '#C9372C' };
 const GRADE_ORDER = ['A', 'B', 'C', 'D', 'F'];
+const SEV_LABEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
+const SEV_COLORS = { critical: '#C9372C', high: '#E56910', medium: '#B38600', low: '#8590A2' };
 
 function PagesTable({ pages }) {
   return (
@@ -72,7 +74,8 @@ function Overview({ data, onGoAudit }) {
   }
   const donut = GRADE_ORDER.filter((g) => data.grades[g] > 0).map((g) => ({ grade: `Grade ${g}`, count: data.grades[g] }));
   const donutPalette = GRADE_ORDER.map((g) => ({ key: `Grade ${g}`, value: GRADE_COLORS[g] }));
-  const bars = data.topChecks.map((c) => ({ check: `${c.id} ${c.title}`, pages: c.count }));
+  const bars = data.topChecks.map((c) => ({ check: `${c.id} ${c.title}`, pages: c.count, severity: SEV_LABEL[c.severity] || 'Low' })).reverse();
+  const barPalette = Object.entries(SEV_LABEL).map(([k, label]) => ({ key: label, value: SEV_COLORS[k] }));
   const share = data.total ? data.atRisk / data.total : 0;
 
   return (
@@ -94,7 +97,7 @@ function Overview({ data, onGoAudit }) {
         </Box>
         <Box xcss={panel}>
           {bars.length ? (
-            <HorizontalBarChart data={bars} xAccessor="check" yAccessor="pages" colorPalette={['#C9372C']} title="Most common problems" subtitle="Number of pages with each finding" width={560} height={300} />
+            <HorizontalBarChart data={bars} xAccessor="check" yAccessor="pages" colorAccessor="severity" colorPalette={barPalette} title="Most common problems" subtitle="Number of pages with each finding" width={560} height={300} />
           ) : (
             <EmptyState header="No problems found" description="Every audited experiment passed all checks." />
           )}
