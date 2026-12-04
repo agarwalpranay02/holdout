@@ -238,15 +238,12 @@ modules:
       handler: index.bylineProps
     - key: page-event
       handler: index.onPageEvent
-      timeoutSeconds: 60
     - key: action-audit-page
       handler: index.actionAuditPage
     - key: action-audit-space
       handler: index.actionAuditSpace
-      timeoutSeconds: 120
     - key: action-file-issues
       handler: index.actionFileIssues
-      timeoutSeconds: 60
     - key: action-list-audits
       handler: index.actionListAudits
     - key: action-leakage

@@ -43,7 +43,14 @@ async function listSpaces(as = 'user') {
 
 async function listSpacePages(spaceId, limit = 50, as = 'user') {
   const r = await call('confluence', as, route`/wiki/api/v2/spaces/${spaceId}/pages?limit=${limit}&body-format=storage&status=current`);
-  return (r && r.results) || [];
+  const base = (r && r._links && r._links.base) || null;
+  return ((r && r.results) || []).map((p) => ({
+    id: String(p.id),
+    title: p.title,
+    storage: (p.body && p.body.storage && p.body.storage.value) || '',
+    version: p.version ? p.version.number : null,
+    url: pageUrl(p, base)
+  }));
 }
 
 /**

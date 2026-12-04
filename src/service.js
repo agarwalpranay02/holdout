@@ -51,6 +51,15 @@ function makeService({ confluence, jira, store, log = console }) {
     return events;
   }
 
+  /** Audit a page object we already hold, store it and close the Jira loop. */
+  async function runAudit(page, prev, manifest) {
+    const result = auditPage(page, { manifest });
+    result.spaceName = page.spaceName || null;
+    const history = await store.saveAudit(result);
+    const events = await syncIssues(result);
+    return { audit: result, history, cached: false, events };
+  }
+
   async function audit(pageId, { as = 'user', force = false, onlyExperiments = false } = {}) {
     const page = await confluence.getPage(pageId, as);
     const prev = await store.getAudit(page.id);
@@ -60,12 +69,7 @@ function makeService({ confluence, jira, store, log = console }) {
     if (!force && prev && prev.version === page.version && prev.engine === ENGINE_VERSION) {
       return { audit: prev, history: await store.history(page.id), cached: true, events: [] };
     }
-    const manifest = await loadManifest(page.id, as);
-    const result = auditPage(page, { manifest });
-    result.spaceName = page.spaceName || null;
-    const history = await store.saveAudit(result);
-    const events = await syncIssues(result);
-    return { audit: result, history, cached: false, events };
+    return runAudit(page, prev, await loadManifest(page.id, as));
   }
 
   async function fileIssues(pageId, projectKey, { minSeverity = 'high', checkIds = null, as = 'user' } = {}) {
@@ -105,14 +109,16 @@ function makeService({ confluence, jira, store, log = console }) {
   async function auditSpace(spaceKey, { limit = 25, as = 'user' } = {}) {
     const space = await confluence.getSpaceByKey(spaceKey, as);
     if (!space) throw new Error(`No space with key ${spaceKey}.`);
-    const pages = await confluence.listSpacePages(space.id, Math.min(50, limit * 2), as);
+    // One listing call returns every page body, so a space audit is a single
+    // round trip plus pure computation; it fits comfortably in one invocation.
+    const pages = await confluence.listSpacePages(space.id, 50, as);
     const results = [];
     for (const p of pages) {
       if (results.length >= limit) break;
-      const storage = (p.body && p.body.storage && p.body.storage.value) || '';
-      const quick = auditPage({ id: p.id, title: p.title, storage });
-      if (!quick.isExperiment) continue;
-      const { audit: a } = await audit(p.id, { as });
+      const page = { ...p, spaceKey: space.key, spaceName: space.name };
+      if (!auditPage(page).isExperiment) continue;
+      const prev = await store.getAudit(page.id);
+      const a = prev && prev.version === page.version && prev.engine === ENGINE_VERSION ? prev : (await runAudit(page, prev, null)).audit;
       results.push(brief(a));
     }
     results.sort((x, y) => x.score - y.score);

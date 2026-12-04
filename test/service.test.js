@@ -36,7 +36,7 @@ function setup(storage) {
     getSplitManifest: async () => null,
     visiblePageIds: async (ids) => new Set(ids.filter((id) => id !== 'secret')),
     getSpaceByKey: async () => ({ id: '9', key: 'ML', name: 'ML' }),
-    listSpacePages: async () => [{ id: '1', title: 'EXP-014', body: { storage: { value: state.storage } } }, { id: '2', title: 'Offsite', body: { storage: { value: '<p>lunch</p>' } } }]
+    listSpacePages: async () => [{ id: '1', title: 'EXP-014', storage: state.storage, version: 1 }, { id: '2', title: 'Offsite', storage: '<p>lunch</p>', version: 1 }]
   };
   const jira = {
     createIssue: async (f) => {
