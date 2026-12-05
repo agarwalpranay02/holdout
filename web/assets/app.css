@@ -100,7 +100,7 @@ input[type='range'] { width: 100%; accent-color: var(--ink); }
 
 .sim-read { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
 .sim-read div { display: grid; gap: 2px; }
-.sim-read strong { font-size: 40px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sim-read strong { font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; }
 .sim-read #e-formula { color: var(--leak); }
 .sim-read span { font-size: 14px; color: var(--muted); }
 .formula { margin: 12px 0 0; font-size: 14px; color: var(--faint); }
