@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ForgeReconciler, {
   Box, Stack, Inline, Heading, Text, Strong, LoadingButton, Select, Label, Spinner, SectionMessage,
-  Tabs, TabList, Tab, TabPanel, LineChart, DynamicTable, EmptyState, Range, Link, Lozenge, xcss
+  Tabs, TabList, Tab, TabPanel, LineChart, DynamicTable, EmptyState, Range, Link, Lozenge, User, UserGroup, Checkbox, xcss
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { Medallion, Counts, ScoreBar, FindingCard, MetricChips, GradeLozenge, StatTile, pct, when, exposureOf, metricText, METRIC_NAME } from './ui';
@@ -30,6 +30,32 @@ function Header({ audit, onReaudit, busy, cached }) {
       </Inline>
       <ScoreBar score={audit.score} />
     </Stack>
+  );
+}
+
+/** Who is behind the experiment, from Teamwork Graph. Hidden when the graph has nothing. */
+function People({ people }) {
+  if (!people || (!people.owners.length && !people.contributors.length)) return null;
+  return (
+    <Inline space="space.300" alignBlock="center" shouldWrap>
+      {people.owners.length ? (
+        <Inline space="space.100" alignBlock="center">
+          <Text size="small" color="color.text.subtle">{people.owners.length > 1 ? 'Owners' : 'Owner'}</Text>
+          {people.owners.length > 1 ? (
+            <UserGroup>{people.owners.map((u) => <User key={u.accountId} accountId={u.accountId} />)}</UserGroup>
+          ) : (
+            <User accountId={people.owners[0].accountId} />
+          )}
+        </Inline>
+      ) : null}
+      {people.contributors.length ? (
+        <Inline space="space.100" alignBlock="center">
+          <Text size="small" color="color.text.subtle">Contributors</Text>
+          <UserGroup>{people.contributors.map((u) => <User key={u.accountId} accountId={u.accountId} hideDisplayName />)}</UserGroup>
+        </Inline>
+      ) : null}
+      <Text size="small" color="color.text.subtlest">From Teamwork Graph</Text>
+    </Inline>
   );
 }
 
@@ -129,12 +155,14 @@ const SEVERITY_OPTIONS = [
   { label: 'Everything', value: 'low' }
 ];
 
-function SendToJira({ audit, links, settings, onFiled }) {
+function SendToJira({ audit, links, settings, people, onFiled }) {
   const [projects, setProjects] = useState(null);
   const [project, setProject] = useState(null);
   const [severity, setSeverity] = useState(SEVERITY_OPTIONS[1]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const owner = people && people.owners && people.owners[0];
+  const [assignOwner, setAssignOwner] = useState(true);
 
   useEffect(() => {
     invoke('listProjects').then((r) => {
@@ -150,7 +178,7 @@ function SendToJira({ audit, links, settings, onFiled }) {
 
   const file = async () => {
     setBusy(true);
-    const r = await invoke('fileIssues', { pageId: audit.pageId, projectKey: project.value, minSeverity: severity.value });
+    const r = await invoke('fileIssues', { pageId: audit.pageId, projectKey: project.value, minSeverity: severity.value, assignOwner: Boolean(owner && assignOwner) });
     setBusy(false);
     setResult(r);
     onFiled && onFiled();
@@ -175,6 +203,12 @@ function SendToJira({ audit, links, settings, onFiled }) {
           {pending.length ? `Create ${pending.length} issue${pending.length > 1 ? 's' : ''}` : 'Nothing new to file'}
         </LoadingButton>
       </Inline>
+      {owner ? (
+        <Inline space="space.100" alignBlock="center">
+          <Checkbox name="assign-owner" label="Assign the issues to the experiment owner" isChecked={assignOwner} onChange={() => setAssignOwner(!assignOwner)} />
+          <User accountId={owner.accountId} />
+        </Inline>
+      ) : null}
       {result && result.error ? <SectionMessage appearance="error" title="Could not create issues"><Text>{result.error}</Text></SectionMessage> : null}
       {result && !result.error ? (
         <SectionMessage appearance="success" title={`${result.created.length} issue${result.created.length === 1 ? '' : 's'} created in ${result.projectKey}`}>
@@ -182,7 +216,7 @@ function SendToJira({ audit, links, settings, onFiled }) {
             {result.created.map((c) => (
               <Inline key={c.issueKey} space="space.100" alignBlock="center">
                 <Lozenge appearance="inprogress">{c.issueKey}</Lozenge>
-                <Text>{`${c.checkId} · ${c.title}`}</Text>
+                <Text>{`${c.checkId} · ${c.title}${c.assignee ? ` · assigned to ${c.assignee}` : ''}`}</Text>
               </Inline>
             ))}
             {result.skipped.length ? <Text size="small" color="color.text.subtle">{`${result.skipped.length} already filed earlier.`}</Text> : null}
@@ -240,7 +274,7 @@ function App() {
       </Box>
     );
   }
-  const { audit, history, links = {}, settings, cached } = state;
+  const { audit, history, links = {}, settings, cached, people } = state;
   const issueStates = {};
   for (const f of Object.keys(links)) issueStates[f] = audit.findings.some((x) => x.id === f) ? 'open' : 'resolved';
 
@@ -261,6 +295,7 @@ function App() {
     <Box xcss={page}>
       <Stack space="space.250">
         <Header audit={audit} cached={cached} busy={busy} onReaudit={() => load(true)} />
+        <People people={people} />
         {resolved ? (
           <SectionMessage appearance="success" title={`${resolved} Jira issue${resolved > 1 ? 's' : ''} verified fixed`}>
             <Text>Holdout re-audited this page and commented on the linked issues.</Text>
@@ -290,7 +325,7 @@ function App() {
           </TabPanel>
           <TabPanel>
             <Box xcss={section}>
-              <SendToJira audit={audit} links={links} settings={settings} onFiled={() => load()} />
+              <SendToJira audit={audit} links={links} settings={settings} people={people} onFiled={() => load()} />
             </Box>
           </TabPanel>
         </Tabs>

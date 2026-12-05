@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeService, leakageCalculator, confidenceInterval, explainCheck } = require('../src/service');
+const { makeService, leakageCalculator, confidenceInterval, explainCheck, forAgent } = require('../src/service');
 const { makeStore } = require('../src/platform/store');
 
 const page = (f) => fs.readFileSync(path.join(__dirname, '..', 'demo', 'pages', f), 'utf8');
@@ -29,7 +29,7 @@ function memoryKvs() {
   };
 }
 
-function setup(storage) {
+function setup(storage, { graph = null } = {}) {
   const state = { storage, version: 1, comments: [], issues: [], props: {} };
   const confluence = {
     getPage: async (id) => ({ id: String(id), title: 'EXP-014 Leaf v3', storage: state.storage, version: state.version, spaceKey: 'ML', url: 'https://x/wiki/p/1' }),
@@ -42,7 +42,7 @@ function setup(storage) {
     createIssue: async (f) => {
       const key = `ML-${state.issues.length + 1}`;
       state.issues.push({ key, ...f });
-      return { key, id: String(state.issues.length), type: 'Bug' };
+      return { key, id: String(state.issues.length), type: 'Bug', assigned: Boolean(f.assigneeAccountId) };
     },
     addRemoteLink: async () => ({}),
     setIssueProperty: async (key, k, v) => void (state.props[key] = structuredClone(v)),
@@ -50,7 +50,7 @@ function setup(storage) {
     addComment: async (key, body) => state.comments.push({ key, body })
   };
   const store = makeStore(memoryKvs());
-  const svc = makeService({ confluence, jira, store, log: { warn() {} } });
+  const svc = makeService({ confluence, jira, store, graph, log: { warn() {} } });
   return { svc, state, store };
 }
 
@@ -163,4 +163,30 @@ test('attaching or replacing a split manifest re-runs a cached audit', async () 
   assert.equal((await svc2.audit('2')).cached, true);
   attached = { ...attached, version: 2 };
   assert.equal((await svc2.audit('2')).cached, false);
+});
+
+test('Teamwork Graph: issues are assigned to the page owner, and the agent sees the people', async () => {
+  const calls = [];
+  const graph = {
+    pagePeople: async (cloudId, pageId) => {
+      calls.push([cloudId, pageId]);
+      return { owners: [{ accountId: 'acc-owner', name: 'Pranay' }], contributors: [{ accountId: 'acc-2', name: 'Asha' }], source: 'Teamwork Graph' };
+    }
+  };
+  const { svc, state } = setup(page('01-leaf-v3.html'), { graph });
+  const r = await svc.fileIssues('1', 'ML', { cloudId: 'cloud-1' });
+  assert.deepEqual(calls[0], ['cloud-1', '1']);
+  assert.ok(state.issues.length > 0);
+  assert.ok(state.issues.every((i) => i.assigneeAccountId === 'acc-owner'));
+  assert.ok(r.created.every((c) => c.assignee === 'Pranay'));
+
+  // Opting out, or no cloud context, files unassigned.
+  const { svc: svc2, state: s2 } = setup(page('03-churn.html'), { graph });
+  await svc2.fileIssues('1', 'ML', { cloudId: 'cloud-1', assignOwner: false });
+  assert.ok(s2.issues.every((i) => !i.assigneeAccountId));
+  assert.equal(await svc2.people('1', null), null);
+
+  const { audit } = await svc.audit('1');
+  const agent = forAgent(audit, [], await svc.people('1', 'cloud-1'));
+  assert.deepEqual(agent.people.owners, ['Pranay']);
 });

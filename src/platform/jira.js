@@ -19,19 +19,30 @@ async function pickIssueType(projectKey, as = 'user') {
   return types[0] ? { id: types[0].id, name: types[0].name } : null;
 }
 
-async function createIssue({ projectKey, summary, description, labels, priorityName }, as = 'user') {
+async function createIssue({ projectKey, summary, description, labels, priorityName, assigneeAccountId }, as = 'user') {
   const type = await pickIssueType(projectKey, as);
   if (!type) throw new Error(`Project ${projectKey} has no issue type Holdout can use.`);
-  const fields = { project: { key: projectKey }, issuetype: { id: type.id }, summary: summary.slice(0, 250), description, labels };
-  let r;
-  try {
-    r = await call('jira', as, route`/rest/api/3/issue`, { method: 'POST', body: JSON.stringify({ fields: priorityName ? { ...fields, priority: { name: priorityName } } : fields }) });
-  } catch (e) {
-    // Some projects hide the priority field; retry without it.
-    if (!priorityName) throw e;
-    r = await call('jira', as, route`/rest/api/3/issue`, { method: 'POST', body: JSON.stringify({ fields }) });
+  const base = { project: { key: projectKey }, issuetype: { id: type.id }, summary: summary.slice(0, 250), description, labels };
+  // Try the richest version first, then drop optional fields a project may not allow
+  // (a hidden priority field, or an owner who can't be assigned in this project).
+  const attempts = [];
+  const full = { ...base };
+  if (priorityName) full.priority = { name: priorityName };
+  if (assigneeAccountId) full.assignee = { accountId: assigneeAccountId };
+  attempts.push(full);
+  if (assigneeAccountId && priorityName) attempts.push({ ...base, priority: { name: priorityName } });
+  if (assigneeAccountId) attempts.push({ ...base, assignee: { accountId: assigneeAccountId } });
+  attempts.push(base);
+  let lastError;
+  for (const fields of attempts) {
+    try {
+      const r = await call('jira', as, route`/rest/api/3/issue`, { method: 'POST', body: JSON.stringify({ fields }) });
+      return { key: r.key, id: r.id, type: type.name, assigned: Boolean(fields.assignee) };
+    } catch (e) {
+      lastError = e;
+    }
   }
-  return { key: r.key, id: r.id, type: type.name };
+  throw lastError;
 }
 
 async function addRemoteLink(issueKey, { url, title, summary }, as = 'user') {

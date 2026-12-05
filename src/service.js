@@ -12,7 +12,7 @@ const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
  * Holdout's application logic. Dependencies are injected so the whole
  * flow (audit, issue filing, fix verification) is unit-tested without Atlassian.
  */
-function makeService({ confluence, jira, store, log = console }) {
+function makeService({ confluence, jira, store, graph = null, log = console }) {
   function toManifest(m) {
     if (!m) return null;
     const parsed = parseSplitCsv(m.text);
@@ -125,9 +125,17 @@ function makeService({ confluence, jira, store, log = console }) {
     return runAudit(page, prev, await fetchManifest(ref, page.id, as), ref.key);
   }
 
-  async function fileIssues(pageId, projectKey, { minSeverity = 'high', checkIds = null, as = 'user' } = {}) {
+  /** Owners and contributors of the page, from Teamwork Graph when it is available. */
+  async function people(pageId, cloudId) {
+    if (!graph || !cloudId) return null;
+    return graph.pagePeople(cloudId, pageId);
+  }
+
+  async function fileIssues(pageId, projectKey, { minSeverity = 'high', checkIds = null, as = 'user', cloudId = null, assignOwner = true } = {}) {
     if (!projectKey) throw new Error('Choose a Jira project to file issues in.');
     const { audit: a } = await audit(pageId, { as });
+    const who = assignOwner ? await people(a.pageId, cloudId) : null;
+    const owner = who && who.owners && who.owners[0];
     const links = await store.getLinks(a.pageId);
     const created = [];
     const skipped = [];
@@ -144,7 +152,8 @@ function makeService({ confluence, jira, store, log = console }) {
           summary: `[Holdout ${f.id}] ${f.title} — ${a.title}`,
           description: adf.findingIssue(a, f),
           labels: ['holdout', `holdout-${f.severity}`, f.id.toLowerCase()],
-          priorityName: f.severity === 'critical' ? 'Highest' : f.severity === 'high' ? 'High' : null
+          priorityName: f.severity === 'critical' ? 'Highest' : f.severity === 'high' ? 'High' : null,
+          assigneeAccountId: owner ? owner.accountId : null
         },
         as
       );
@@ -156,9 +165,9 @@ function makeService({ confluence, jira, store, log = console }) {
       await store.saveLink(a.pageId, f.id, issue.key, f.title);
       // Forge storage is per product, so the link also lives on the issue itself for the Jira panel.
       await safeProperty(issue.key, { pageId: a.pageId, pageTitle: a.title, url: a.url, checkId: f.id, title: f.title, state: 'open', trail: [point(a)] }, as);
-      created.push({ checkId: f.id, issueKey: issue.key, severity: f.severity, title: f.title });
+      created.push({ checkId: f.id, issueKey: issue.key, severity: f.severity, title: f.title, assignee: issue.assigned && owner ? owner.name || 'page owner' : null });
     }
-    return { pageId: a.pageId, title: a.title, projectKey, created, skipped };
+    return { pageId: a.pageId, title: a.title, projectKey, created, skipped, owner: owner || null };
   }
 
   async function auditSpace(spaceKey, { limit = 25, as = 'user' } = {}) {
@@ -240,7 +249,7 @@ function makeService({ confluence, jira, store, log = console }) {
     return { linked: true, issueKey, checkId: link.checkId, checkTitle: link.title, resolved: !finding, finding, audit: brief(a), history: link.trail || [] };
   }
 
-  return { audit, fileIssues, auditSpace, dashboard, syncIssues, issueContext };
+  return { audit, fileIssues, auditSpace, dashboard, syncIssues, issueContext, people };
 }
 
 const point = (a) => ({ at: a.auditedAt, version: a.version, score: a.score, grade: a.grade });
@@ -263,9 +272,10 @@ function brief(a) {
 }
 
 /** What the agent sees after an audit: enough to explain, small enough to reason over. */
-function forAgent(a, history = []) {
+function forAgent(a, history = [], who = null) {
   return {
     page: { id: a.pageId, title: a.title, url: a.url },
+    people: who ? { owners: who.owners.map((u) => u.name).filter(Boolean), contributors: who.contributors.map((u) => u.name).filter(Boolean), source: who.source } : undefined,
     integrity: { score: a.score, grade: a.grade, verdict: a.verdict, counts: a.counts },
     headlineMetric: a.headline,
     context: a.context,

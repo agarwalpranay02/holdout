@@ -21,7 +21,7 @@
   <a href="https://github.com/agarwalpranay02/holdout/actions/workflows/ci.yml"><img src="https://github.com/agarwalpranay02/holdout/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Atlassian-Forge-0052cc" alt="Built on Atlassian Forge" />
   <img src="https://img.shields.io/badge/Rovo-agent%20%2B%20MCP-6d48d0" alt="Rovo agent and MCP server" />
-  <img src="https://img.shields.io/badge/tests-27%20passing-1f9d61" alt="27 tests passing" />
+  <img src="https://img.shields.io/badge/tests-28%20passing-1f9d61" alt="28 tests passing" />
   <img src="https://img.shields.io/badge/licence-MIT-15191f" alt="MIT licence" />
 </p>
 
@@ -53,6 +53,7 @@ The same audit found that at least 32% of a public brain-MRI benchmark's test im
 
 - **Audits every experiment page.** When a page is created or edited, Holdout decides whether it reports an experiment and runs 14 deterministic checks. A grade appears in the page byline (`Holdout F · 0`). Click it for the full report: score, findings, the sentence each one comes from, the fix, the leakage maths for that page and a history across versions.
 - **Measures overlap when it can.** File lists on the page, or a `split.csv` attached to it, are reduced to their sources (augmentation, frame and copy suffixes stripped, or a patient column used) and every test file whose source is also in training is counted. Attaching or replacing the file triggers a new audit.
+- **Knows who owns the experiment.** Holdout asks Teamwork Graph for the page's owners and contributors, shows them in the report and assigns each Jira issue to the owner, so every problem lands with the person who can fix it.
 - **Files findings in Jira.** One click turns each finding into an issue with severity, labels, priority, the evidence, the fix and a link back to the page. Filing twice never creates duplicates.
 - **Verifies the fix.** When the page is corrected, Holdout re-audits it and comments on the issue: resolved with the new score, or still present. The issue panel shows the live state, *Fixed and verified* or *Still present*.
 - **Answers in Rovo.** The Holdout agent answers "Can we trust this result?", audits whole spaces, explains any check, runs leakage and confidence-interval calculations and files issues after you confirm.
@@ -129,6 +130,7 @@ flowchart LR
     M[rovo:mcp, 6 tools] --> S
     S --> E[Deterministic engine<br/>parse · checks · stats · manifest]
     S --> K[(Forge KVS<br/>audits · history · links)]
+    S -- owners, contributors --> G[(Teamwork Graph)]
   end
   subgraph Jira
     S -- issues, remote links, properties --> J[Issues]
@@ -153,7 +155,7 @@ npx forge install -e production --site <your-site>.atlassian.net --product confl
 npx forge install -e production --site <your-site>.atlassian.net --product jira
 ```
 
-Permissions: read pages, spaces, attachments and summaries in Confluence, read and write Jira work, and app storage. Nothing leaves Atlassian Cloud: no external calls, no third-party services and no paid model calls. Reads started by a person run as that person, so nobody sees an audit of a page they cannot open. See [PRIVACY.md](PRIVACY.md).
+Permissions: read pages, spaces, attachments and summaries in Confluence, read and write Jira work, app storage, and read access to Confluence pages and users in Teamwork Graph (an organisation admin grants these at install). Nothing leaves Atlassian Cloud: no external calls, no third-party services and no paid model calls. Reads started by a person run as that person, so nobody sees an audit of a page they cannot open. See [PRIVACY.md](PRIVACY.md).
 
 ## Tech stack
 
@@ -162,11 +164,12 @@ Permissions: read pages, spaces, attachments and summaries in Confluence, read a
 | **Platform** | Atlassian Forge, Node.js 24 runtime, `@forge/api`, `@forge/resolver`, `@forge/bridge`, Forge KVS |
 | **Confluence** | `confluence:contentBylineItem` with dynamic properties and a modal report, `confluence:globalPage` dashboard, `trigger` on page created, page updated, attachment created and attachment updated |
 | **Jira** | `jira:issuePanel`, issue properties, remote links, comments in Atlassian Document Format |
+| **Teamwork Graph** | `confluencePageOwners` and `confluencePageContributors` through `requestTeamworkGraph`, run as the current user (`read:graph:page:confluence`, `read:graph:user:atlassian`) |
 | **AI** | `rovo:agent` with 7 `action` modules (filing is a confirmed CREATE action), `rovo:mcp` server with 6 tools |
 | **UI** | Forge UI Kit (`@forge/react` 12): charts, dynamic tables, tabs, range sliders, Atlassian design tokens, light and dark themes |
 | **Engine** | Plain JavaScript with no dependencies and no model in the loop: parser, 14 checks, exposure and Wilson statistics, split-manifest analysis |
 | **Web app** | Static HTML, CSS and JavaScript; the engine bundled for the browser with esbuild; Schibsted Grotesk and JetBrains Mono; hosted on Vercel with Web Analytics and Speed Insights |
-| **Quality** | 27 `node:test` tests covering the engine, statistics, manifests, the audit → Jira → verified-fix loop, permission filtering and the web conversion; `forge lint` |
+| **Quality** | 28 `node:test` tests covering the engine, statistics, manifests, the audit → Jira → verified-fix loop, Teamwork Graph owner assignment, permission filtering and the web conversion; `forge lint` |
 | **CI and delivery** | GitHub Actions: test, check the web build, lint, deploy and upgrade installations on every push; a workflow that provisions a Rovo-enabled demo site and seeds it |
 
 ## Repository
@@ -175,7 +178,7 @@ Permissions: read pages, spaces, attachments and summaries in Confluence, read a
 manifest.yml           Forge modules, functions, triggers and scopes
 src/
   engine/              Parser, checks, statistics, split manifests, scoring
-  platform/            Confluence, Jira, storage and ADF helpers
+  platform/            Confluence, Jira, Teamwork Graph, storage and ADF helpers
   frontend/            UI Kit screens: byline report, dashboard, Jira issue panel
   service.js           Audits, caching, filing, verification, the dashboard
   index.js             Resolvers, Rovo actions and event handlers
@@ -191,7 +194,7 @@ test/                  Engine, service and web tests
 
 ```bash
 npm ci
-npm test                 # 27 tests
+npm test                 # 28 tests
 npm run build:web        # rebuild web/assets after changing the engine
 python3 -m http.server -d web 8000   # the web app at http://localhost:8000
 npx forge tunnel         # the Forge app against your development site

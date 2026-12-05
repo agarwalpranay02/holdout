@@ -274,3 +274,5 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    - read:graph:page:confluence
+    - read:graph:user:atlassian

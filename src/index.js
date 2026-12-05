@@ -3,12 +3,13 @@
 const Resolver = require('@forge/resolver').default || require('@forge/resolver');
 const confluence = require('./platform/confluence');
 const jira = require('./platform/jira');
+const graph = require('./platform/graph');
 const { makeStore } = require('./platform/store');
 const { makeService, brief, forAgent, leakageCalculator, confidenceInterval, explainCheck } = require('./service');
 const { catalogue } = require('./engine/checks');
 
 const store = makeStore();
-const service = makeService({ confluence, jira, store });
+const service = makeService({ confluence, jira, store, graph });
 
 /* ---------- helpers ---------- */
 
@@ -36,6 +37,11 @@ function parsePageRef(ref) {
   return digits ? digits[1] : s;
 }
 
+const cloudIdFrom = (...sources) => {
+  for (const s of sources) if (s && (s.cloudId || (s.context && s.context.cloudId))) return s.cloudId || s.context.cloudId;
+  return null;
+};
+
 const safe = (fn) => async (...args) => {
   try {
     return await fn(...args);
@@ -53,14 +59,21 @@ resolver.define('getPageAudit', safe(async ({ payload, context }) => {
   const pageId = pageIdFrom(payload, context);
   if (!pageId) return { error: 'Open Holdout from a Confluence page.' };
   const r = await service.audit(pageId, { as: 'user', force: Boolean(payload && payload.force) });
-  return { ...r, links: await store.getLinks(pageId), settings: await store.settings() };
+  const people = await service.people(pageId, context && context.cloudId);
+  return { ...r, people, links: await store.getLinks(pageId), settings: await store.settings() };
 }));
 
 resolver.define('listProjects', safe(async () => ({ projects: await jira.listProjects('user') })));
 
 resolver.define('fileIssues', safe(async ({ payload, context }) => {
   const pageId = pageIdFrom(payload, context);
-  const r = await service.fileIssues(pageId, payload.projectKey, { minSeverity: payload.minSeverity || 'high', checkIds: payload.checkIds || null, as: 'user' });
+  const r = await service.fileIssues(pageId, payload.projectKey, {
+    minSeverity: payload.minSeverity || 'high',
+    checkIds: payload.checkIds || null,
+    as: 'user',
+    cloudId: context && context.cloudId,
+    assignOwner: payload.assignOwner !== false
+  });
   if (payload.projectKey) await store.saveSettings({ defaultProject: payload.projectKey });
   return r;
 }));
@@ -115,7 +128,7 @@ exports.actionAuditPage = safe(async (payload, context) => {
   const pageId = pageIdFrom(payload, payload && payload.context, context);
   if (!pageId) return { error: 'Tell me which page to audit (a page ID or link), or open the agent from the experiment page.' };
   const { audit, history } = await service.audit(pageId, { as: 'user', force: Boolean(payload.force) });
-  return forAgent(audit, history);
+  return forAgent(audit, history, await service.people(pageId, cloudIdFrom(payload, payload && payload.context, context)));
 });
 
 exports.actionAuditSpace = safe(async (payload) => service.auditSpace(String(payload.spaceKey || '').toUpperCase(), { limit: Number(payload.limit) || 15 }));
@@ -125,7 +138,7 @@ exports.actionFileIssues = safe(async (payload, context) => {
   if (!pageId) return { error: 'Which experiment page should the issues come from?' };
   const projectKey = String(payload.projectKey || (await store.settings()).defaultProject || '').toUpperCase();
   if (!projectKey) return { error: 'Which Jira project should I file the issues in? Give me its key.' };
-  return service.fileIssues(pageId, projectKey, { minSeverity: payload.minSeverity || 'high', as: 'user' });
+  return service.fileIssues(pageId, projectKey, { minSeverity: payload.minSeverity || 'high', as: 'user', cloudId: cloudIdFrom(payload, payload && payload.context, context) });
 });
 
 exports.actionListAudits = safe(async () => {
