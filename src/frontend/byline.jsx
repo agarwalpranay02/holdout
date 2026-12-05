@@ -168,7 +168,7 @@ function SendToJira({ audit, links, settings, people, onFiled }) {
     invoke('listProjects').then((r) => {
       const list = (r && r.projects) || [];
       setProjects(list);
-      const def = list.find((p) => p.key === (settings && settings.defaultProject)) || list[0];
+      const def = list.find((p) => p.key === (settings && settings.defaultProject)) || list.find((p) => p.key === audit.spaceKey) || list[0];
       if (def) setProject({ label: `${def.name} (${def.key})`, value: def.key });
     });
   }, []);
