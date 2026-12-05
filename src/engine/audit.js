@@ -3,9 +3,29 @@
 const { parseExperiment } = require('./parse');
 const { runChecks, SEVERITY } = require('./checks');
 
-const ENGINE_VERSION = '1.1.1';
+const ENGINE_VERSION = '1.1.2';
 
 /** 0-100 score: start at 100 and subtract a fixed weight per finding. */
+
+const BASELINE_CUE = /(versus|vs\.?|compared (?:with|to)|baseline|up from|down from|than)\W*[^.;]{0,40}$/i;
+
+/** The model's own headline number: skip values that belong to a baseline, then take the best. */
+function headlineMetric(metrics) {
+  if (!metrics || !metrics.length) return null;
+  const own = metrics.filter((m) => {
+    const ev = String(m.evidence || '');
+    const forms = [(m.value * 100).toFixed(1), (m.value * 100).toFixed(0), String(m.value)];
+    for (const f of forms) {
+      const i = ev.indexOf(f);
+      if (i >= 0) return !BASELINE_CUE.test(ev.slice(Math.max(0, i - 60), i)) && !/^[^:]*baseline[^:]*:/i.test(ev);
+    }
+    return !/baseline/i.test(ev);
+  });
+  const pool = own.length ? own : metrics;
+  const primary = pool.some((m) => m.name === 'accuracy') ? pool.filter((m) => m.name === 'accuracy') : pool;
+  return primary.reduce((a, b) => (b.value > a.value ? b : a));
+}
+
 function score(findings) {
   const s = findings.reduce((acc, f) => acc - (SEVERITY[f.severity] || 0), 100);
   return Math.max(0, Math.min(100, s));
@@ -53,7 +73,7 @@ function auditPage(page, extra = {}) {
   const findings = runChecks(record);
   const s = score(findings);
   const g = grade(s, findings);
-  const top = record.facts.metrics.length ? record.facts.metrics.reduce((a, b) => (b.value > a.value ? b : a)) : null;
+  const top = headlineMetric(record.facts.metrics);
   return {
     engine: ENGINE_VERSION,
     pageId: String(page.id),
