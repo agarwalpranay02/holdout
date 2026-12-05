@@ -38,3 +38,13 @@ const demos = [
 fs.writeFileSync(path.join(root, 'web/assets/demos.js'), `window.HOLDOUT_DEMOS = ${JSON.stringify(demos, null, 1)};\n`);
 fs.copyFileSync(path.join(root, 'resource/icons/holdout.svg'), path.join(root, 'web/assets/holdout.svg'));
 console.log('web app built');
+
+// Stamp asset URLs with a content hash so browsers never run stale code after a deploy.
+import crypto from 'node:crypto';
+const htmlPath = path.join(root, 'web/index.html');
+let html = fs.readFileSync(htmlPath, 'utf8');
+for (const asset of ['app.css', 'engine.js', 'demos.js', 'app.js']) {
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'web/assets', asset))).digest('hex').slice(0, 10);
+  html = html.replace(new RegExp(`assets/${asset.replace('.', '\\.')}(\\?v=[0-9a-f]+)?"`), `assets/${asset}?v=${hash}"`);
+}
+fs.writeFileSync(htmlPath, html);

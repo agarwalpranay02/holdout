@@ -37,7 +37,7 @@ jobs:
       - name: Web app build is up to date
         run: |
           npm run build:web
-          git diff --exit-code -- web/assets || (echo "::error::Run npm run build:web and commit web/assets." && exit 1)
+          git diff --exit-code -- web/assets web/index.html || (echo "::error::Run npm run build:web and commit web/assets." && exit 1)
 
   deploy:
     needs: test
