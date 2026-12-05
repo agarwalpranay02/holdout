@@ -175,7 +175,7 @@ textarea:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px 
 .evidence pre { margin: 0; font: 400 13px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .nums { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .nums li { font-size: 13px; padding: 5px 8px; background: #eef2fb; border-radius: 6px; color: #23324e; }
-.nums b { font-variant-numeric: tabular-nums; }
+.nums b { font-weight: 700; }
 .fix { font-size: 15px; margin: 0; }
 .fix b { font-weight: 700; }
 .clean { margin: 18px 0 0; padding: 16px 18px; border-radius: var(--radius); background: #e8f5ee; color: #14532d; }
