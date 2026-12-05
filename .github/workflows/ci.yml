@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
       - run: npx forge lint
-      - run: npx forge deploy -e production --non-interactive
+      - run: npx forge deploy -e production --non-interactive --approve MAJOR_VERSION_RULE
       - name: Install or upgrade on the site
         run: |
           for product in confluence jira; do

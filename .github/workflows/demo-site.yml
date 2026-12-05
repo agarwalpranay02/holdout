@@ -33,7 +33,7 @@ jobs:
       - name: Provision demo site
         if: ${{ inputs.provision }}
         run: npx forge site provision --non-interactive --verbose 2>&1 | tee provision.log
-      - run: npx forge deploy -e production --non-interactive
+      - run: npx forge deploy -e production --non-interactive --approve MAJOR_VERSION_RULE
       - name: Install on the demo site
         run: |
           for product in confluence jira; do
